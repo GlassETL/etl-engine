@@ -152,3 +152,16 @@ func applyKeep(p *KeepPolicy, defaultRuns int) {
 		p.KeepResults = DefaultKeepResults
 	}
 }
+
+// Node returns the node with the given id.
+func (w *Workflow) Node(id string) *Node {
+	if w == nil {
+		return nil
+	}
+	for i := range w.Nodes {
+		if w.Nodes[i].ID == id {
+			return &w.Nodes[i]
+		}
+	}
+	return nil
+}

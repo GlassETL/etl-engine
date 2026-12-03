@@ -1,0 +1,31 @@
+{
+  "go_version": "go1.27.3",
+  "goarch": "amd64",
+  "goos": "linux",
+  "note": "Real timings from TestM6PerformanceFilterAggregate. Not extrapolated. 10M/100M not run.",
+  "points": [
+    {
+      "rows": 10000,
+      "duration_ms": 59,
+      "rss_bytes": 19265800,
+      "rows_per_sec": 167043.6758909688,
+      "status": "succeeded"
+    },
+    {
+      "rows": 100000,
+      "duration_ms": 133,
+      "rss_bytes": 19273992,
+      "rows_per_sec": 747118.3700501045,
+      "status": "succeeded"
+    },
+    {
+      "rows": 1000000,
+      "duration_ms": 299,
+      "rss_bytes": 23476488,
+      "rows_per_sec": 3336932.804888201,
+      "status": "succeeded"
+    }
+  ],
+  "recorded_at": "2026-12-03T17:50:48+08:00",
+  "title": "M6 debug-mode filter+aggregate performance"
+}

@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/GlassETL/etl-engine/internal/artifact"
+	"github.com/GlassETL/etl-engine/internal/checkpoint"
 	"github.com/GlassETL/etl-engine/internal/compiler"
 	"github.com/GlassETL/etl-engine/internal/connection"
 	"github.com/GlassETL/etl-engine/internal/dataset"
@@ -31,6 +35,8 @@ type Options struct {
 	TargetNode     string
 	SkipSinks      bool
 	Connections    map[string]connection.Resolved
+	AllowSQL       bool
+	Resume         *checkpoint.Request
 }
 
 // Result is a finished run plus its report and event log path.
@@ -129,6 +135,10 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 	rep.WorkflowID = wf.WorkflowID
 	rep.WorkflowName = wf.Name
 	rep.Mode = wf.Execution.Mode
+	if hashes, total, herr := workflow.NodeHashes(wf); herr == nil {
+		rep.NodeHashes = hashes
+		rep.WorkflowHash = total
+	}
 	layout.WorkflowID = wf.WorkflowID
 	for _, n := range wf.Nodes {
 		rep.Nodes[n.ID] = execution.NodeState{NodeID: n.ID, Type: n.Type, Version: n.Version, Status: execution.StatusPending}
@@ -186,6 +196,35 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 	}()
 
 	outputs := map[string]dataset.Outputs{} // node id -> outputs
+	reused := map[string]bool{}
+	if opts.Resume != nil {
+		req := *opts.Resume
+		if req.Workspace == "" {
+			req.Workspace = opts.Workspace
+		}
+		plan, err := checkpoint.Prepare(wf, graph, req)
+		if err != nil {
+			return finish(execution.StatusFailed, asExecErr("RESUME_REJECTED", "running", "", err))
+		}
+		_ = plan
+		rep.ParentRunID = req.ParentRunID
+		rep.ResumeFrom = req.FromNode
+		if err := checkpoint.AddReference(plan.ParentDir, runID); err != nil {
+			return finish(execution.StatusFailed, asExecErr("RESUME_REJECTED", "running", "", err))
+		}
+		defer func() { _ = checkpoint.RemoveReference(plan.ParentDir, runID) }()
+		for _, id := range plan.Reuse {
+			n := nodeByIDMaybe(wf, id)
+			if n == nil {
+				continue
+			}
+			if err := restoreCheckpoint(runCtx, sess, layout, log, rep, *n, plan, outputs); err != nil {
+				return finish(execution.StatusFailed, asExecErr("RESUME_REJECTED", "running", id, err))
+			}
+			reused[id] = true
+		}
+	}
+
 	failed := map[string]bool{}
 	canceledNodes := map[string]bool{}
 	blocked := map[string]bool{}
@@ -200,6 +239,9 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 
 	for _, id := range graph.Order {
 		n := nodeByID[id]
+		if reused[id] {
+			continue
+		}
 		dependentsOfProblem := graph.DependsOn(id, merge(failed, canceledNodes, blocked))
 
 		if runCanceled || runCtx.Err() != nil {
@@ -273,6 +315,7 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 		WorkflowDir: opts.WorkflowDir,
 		AllowedDirs: opts.AllowedDirs,
 		Connections: envConnections(opts),
+		AllowSQL:    opts.AllowSQL,
 	}
 	inputs := collectInputs(n.ID, graph, outputs)
 
@@ -570,4 +613,84 @@ func merge(sets ...map[string]bool) map[string]bool {
 
 func envConnections(opts Options) map[string]connection.Resolved {
 	return opts.Connections
+}
+
+func nodeByIDMaybe(wf *workflow.Workflow, id string) *workflow.Node {
+	return wf.Node(id)
+}
+
+func restoreCheckpoint(ctx context.Context, sess *eng.Session, layout *resource.Layout, log *execution.Log, rep *execution.Report, n workflow.Node, plan *checkpoint.Plan, outputs map[string]dataset.Outputs) error {
+	st := plan.Parent.Nodes[n.ID]
+	outs := dataset.Outputs{}
+	parquets := map[string]string{}
+	var total int64
+	for port, sum := range plan.ReuseChecksum[n.ID] {
+		src := st.Parquet[port]
+		if src == "" {
+			continue
+		}
+		dest := layout.PortParquet(n.ID, port)
+		if err := copyFile(src, dest); err != nil {
+			return fmt.Errorf("复制检查点 %s.%s 失败：%w", n.ID, port, err)
+		}
+		table := eng.TableName(n.ID, port)
+		quoted, err := eng.QuoteString(dest)
+		if err != nil {
+			return err
+		}
+		if err := sess.CreateTableAs(ctx, n.ID, table, "SELECT * FROM read_parquet("+quoted+")"); err != nil {
+			return fmt.Errorf("载入检查点 %s.%s 失败：%w", n.ID, port, err)
+		}
+		schema, err := sess.DescribeTable(ctx, n.ID, table)
+		if err != nil {
+			return err
+		}
+		count, err := sess.Count(ctx, n.ID, table)
+		if err != nil {
+			return err
+		}
+		if count != nil {
+			total += *count
+		}
+		_ = sum
+		parquets[port] = dest
+		outs[port] = dataset.Dataset{
+			ID: n.ID + "." + port, Schema: schema,
+			Reference: dataset.DataReference{Type: dataset.RefTable, SessionID: sess.ID(), Name: table, URI: dest},
+		}
+	}
+	outputs[n.ID] = outs
+	now := time.Now().UTC()
+	rowc := total
+	stNew := execution.NodeState{
+		NodeID: n.ID, Type: n.Type, Version: n.Version,
+		Status: execution.StatusSucceeded, Phase: "restored",
+		FinishedAt: &now, RowCount: &rowc, Parquet: parquets,
+	}
+	for port := range parquets {
+		stNew.OutputPorts = append(stNew.OutputPorts, port)
+	}
+	rep.Nodes[n.ID] = stNew
+	_, _ = log.Append(execution.Event{RunID: layout.RunID, NodeID: n.ID, Type: execution.EventNodeStatus, Status: execution.StatusSucceeded, Metrics: map[string]any{"restored": true, "parent_run_id": plan.Parent.RunID}})
+	return nil
+}
+
+func copyFile(src, dest string) error {
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dest)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	if _, err := io.Copy(out, in); err != nil {
+		return err
+	}
+	return out.Close()
 }

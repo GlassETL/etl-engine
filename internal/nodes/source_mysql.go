@@ -49,6 +49,9 @@ func (o *mysqlSource) Prepare(ctx context.Context, env *node.Env) (dataset.Outpu
 	if dbName == "" {
 		dbName = connCfg.Config.Database
 	}
+	if strings.TrimSpace(cfg.Query) != "" && (env == nil || !env.AllowSQL) {
+		return nil, fmt.Errorf("MySQL 自定义 SQL 默认关闭。请在主路径中选择数据表；管理员可添加 --allow-sql 开启高级查询")
+	}
 	query, err := mysqlSelectSQL(cfg.Table, cfg.Query, dbName)
 	if err != nil {
 		return nil, err

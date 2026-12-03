@@ -150,7 +150,7 @@ func TestM5UnionDistinctSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg, _ := builtin.NewRegistry()
-	res, err := executor.Run(context.Background(), doc, executor.Options{Registry: reg, Workspace: t.TempDir()})
+	res, err := executor.Run(context.Background(), doc, executor.Options{Registry: reg, Workspace: t.TempDir(), AllowSQL: true})
 	if err != nil {
 		t.Fatalf("run: %v", err)
 	}

@@ -25,6 +25,9 @@ func (o *sqlOp) Compile(ctx context.Context, env *node.Env, inputs dataset.Input
 	if err := decodeConfig(o.spec.Config, &cfg); err != nil {
 		return nil, err
 	}
+	if env == nil || !env.AllowSQL {
+		return nil, fmt.Errorf("自定义 SQL 默认关闭。请改用过滤、汇总等可视化节点；管理员可在运行时添加 --allow-sql 显式开启。SELECT 前缀检查不能构成安全沙箱")
+	}
 	sqlText, err := validateSelectSQL(cfg.SQL)
 	if err != nil {
 		return nil, err

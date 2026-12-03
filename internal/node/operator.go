@@ -70,6 +70,7 @@ type Env struct {
 	WorkflowDir string
 	AllowedDirs []string
 	Connections map[string]connection.Resolved
+	AllowSQL    bool
 }
 
 // Session is the subset of a DuckDB session needed by operators.

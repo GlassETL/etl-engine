@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/GlassETL/etl-engine/internal/artifact"
+	"github.com/GlassETL/etl-engine/internal/checkpoint"
 	"github.com/GlassETL/etl-engine/internal/execution"
 	"github.com/GlassETL/etl-engine/internal/workflow"
 )
@@ -85,6 +86,11 @@ func BuildPlan(opts Options) (*Plan, error) {
 		}
 		if c.Pinned {
 			c.Reason = "已锁定，不占用普通配额"
+			other = append(other, c)
+			continue
+		}
+		if checkpoint.IsReferenced(runDir) {
+			c.Reason = "正被恢复运行引用，禁止清理"
 			other = append(other, c)
 			continue
 		}

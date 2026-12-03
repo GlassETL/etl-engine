@@ -27,7 +27,7 @@
 | M3 | **已完成真实验收** | 基础节点、预览、产物及次数保留 | 单/双源运行，历史预览，N/M/K 清理。报告见 [reports/m3.md](reports/m3.md) |
 | M4 | **已完成真实验收** | ClickHouse Sink、映射及写入报告 | 精度、行数、部分失败与禁止盲目重试。报告见 [reports/m4.md](reports/m4.md) |
 | M5 | **已完成真实验收** | Excel、MySQL、分摊及扩展节点；并提前落地 MongoDB/飞书连接器 | 多输入多输出，金额守恒及异常输出。报告见 [reports/m5.md](reports/m5.md) |
-| M6 | 未开始 | 安全、S3、恢复、混合优化、性能 | 恢复与清理保护测试，真实性能报告 |
+| M6 | **已完成真实验收（S3/优化模式未实施）** | 安全、恢复、引用保护、实测性能 | 恢复与清理保护测试，真实性能报告。S3 与 optimized/hybrid 明确未交付。报告见 [reports/m6.md](reports/m6.md) |
 
 ## M0 完成后的建议（待批准）
 
@@ -69,6 +69,12 @@
 - MySQL、MongoDB、真实飞书云无本机服务/凭据，连接器已落地，集成未验证。
 - 下一阶段是 M6：安全、对象存储、恢复与性能。
 
+## M6 完成后的说明
+
+- `etl resume` 与 `--parent-run/--from` 已真实验收：新 Run ID、父运行快照、配置哈希失效、ClickHouse 默认不重放、引用保护。
+- 自定义 SQL 默认关闭。debug 模式 1 万 / 10 万 / 100 万行性能见 reports/m6-perf.json（真实计时）。
+- 下一阶段在独立的 Studio 仓库，不再向本引擎仓库提前铺 Web 空壳。
+
 ## 明确未实施
 
-优化模式（optimized / hybrid）的执行、检查点恢复、RustFS / S3 均未实施，不得视为已交付。exactly-once 与自动建表仍未实施。MySQL/MongoDB/飞书云集成在取得服务与凭据前不得标为已验证。
+优化模式（optimized / hybrid）的执行、RustFS / S3 对象存储、崩溃自动协调均未实施，不得视为已交付。exactly-once 与自动建表仍未实施。MySQL/MongoDB/飞书云集成在取得服务与凭据前不得标为已验证。10,000,000 行及以上性能未测。

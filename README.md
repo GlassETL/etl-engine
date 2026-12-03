@@ -2,7 +2,7 @@
 
 GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连接器，DuckDB 负责计算，ClickHouse 负责最终分析存储，Parquet 负责可持久化交换。
 
-**当前状态：M0–M5 已通过。可用 CSV/Parquet/JSON/Excel 示例，以及 `examples/sku_allocation.json` 做财务分摊。MySQL、MongoDB、飞书连接器已落地；无凭据时集成标为未验证。**
+**当前状态：M0–M6 已通过。可用分摊、JSON/Excel 示例，以及 `etl resume` 从检查点恢复。自定义 SQL 默认关闭（`--allow-sql`）。RustFS/S3 与 optimized/hybrid 尚未实施。**
 
 ## 已完成的里程碑
 
@@ -12,6 +12,7 @@ GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连�
 - **M3**：基础节点、编辑/历史预览、产物清单与 N/M/K 清理。见 [docs/reports/m3.md](docs/reports/m3.md)
 - **M4**：`sink.clickhouse`、列映射、有界批次写入报告。见 [docs/reports/m4.md](docs/reports/m4.md)
 - **M5**：Excel/JSON/MySQL/MongoDB/飞书源，分摊与扩展变换，`sink.csv`。见 [docs/reports/m5.md](docs/reports/m5.md)
+- **M6**：检查点恢复、SQL 默认关闭、引用保护与实测性能。见 [docs/reports/m6.md](docs/reports/m6.md)
 
 开发顺序见 [docs/development-plan.md](docs/development-plan.md)。
 
@@ -129,6 +130,16 @@ docker compose -f deployments/docker-compose.yml up -d
 
 MySQL / MongoDB / 飞书请在 `examples/connections.example.json` 中配置连接 ID，凭据只放环境变量，然后使用 `etl connections test`。本仓库不提供真实云凭据。
 
+## M6：恢复
+
+```bash
+./tmp/etl run examples/sku_allocation.json --workspace workspace
+./tmp/etl resume <run-id> --from alloc --workflow-file examples/sku_allocation.json --workspace workspace
+# 或：./tmp/etl run examples/sku_allocation.json --workspace workspace --parent-run <run-id> --from alloc
+```
+
+自定义 SQL 默认关闭：`./tmp/etl run workflow.json --allow-sql`。恢复范围包含 ClickHouse 时默认拒绝自动重放。
+
 ## 下一步
 
-M6：安全、对象存储、恢复与性能。不要把未验证的 optimized/hybrid、恢复或归档标为已完成。
+Studio 可视化产品（独立仓库）。引擎侧不要把未实施的 RustFS/S3 或 optimized/hybrid 标为已完成。

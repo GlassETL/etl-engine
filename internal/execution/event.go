@@ -59,8 +59,12 @@ type NodeState struct {
 // Report is the run summary written to report.json.
 type Report struct {
 	RunID        string               `json:"run_id"`
+	ParentRunID  string               `json:"parent_run_id,omitempty"`
+	ResumeFrom   string               `json:"resume_from,omitempty"`
 	WorkflowID   string               `json:"workflow_id"`
 	WorkflowName string               `json:"workflow_name,omitempty"`
+	WorkflowHash string               `json:"workflow_hash,omitempty"`
+	NodeHashes   map[string]string    `json:"node_hashes,omitempty"`
 	Status       string               `json:"status"`
 	Mode         string               `json:"mode"`
 	StartedAt    time.Time            `json:"started_at"`

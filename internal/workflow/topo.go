@@ -84,3 +84,29 @@ func (g *Graph) DependsOn(target string, sources map[string]bool) bool {
 	}
 	return false
 }
+
+// Ancestors returns strict ancestors of id in topological order.
+func (g *Graph) Ancestors(id string) []string {
+	if g == nil {
+		return nil
+	}
+	need := map[string]bool{}
+	var walk func(string)
+	walk = func(cur string) {
+		for _, e := range g.Incoming[cur] {
+			if need[e.Source] {
+				continue
+			}
+			need[e.Source] = true
+			walk(e.Source)
+		}
+	}
+	walk(id)
+	var out []string
+	for _, n := range g.Order {
+		if need[n] {
+			out = append(out, n)
+		}
+	}
+	return out
+}
