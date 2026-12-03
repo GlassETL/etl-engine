@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/GlassETL/etl-engine/internal/node"
+	"github.com/GlassETL/etl-engine/internal/nodes"
 	"github.com/GlassETL/etl-engine/schemas"
 )
 
@@ -22,7 +23,7 @@ func Register(reg *node.Registry) error {
 			return err
 		}
 	}
-	return nil
+	return nodes.RegisterFactories(reg)
 }
 
 // NewRegistry returns a registry with all built-in M1 definitions.

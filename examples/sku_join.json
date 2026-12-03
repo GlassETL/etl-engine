@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "workflow_id": "sku_join",
+  "name": "订单成本左连接",
+  "execution": { "mode": "debug", "materialization": "auto" },
+  "retention": {
+    "success": { "keep_runs": 3, "keep_results": "all_completed" },
+    "failure": { "keep_runs": 2, "keep_results": "all_completed" },
+    "canceled": { "keep_runs": 1, "keep_results": "all_completed" }
+  },
+  "nodes": [
+    {
+      "id": "orders",
+      "type": "source.csv",
+      "version": 1,
+      "config": {
+        "path": "data/orders.csv",
+        "header": true,
+        "columns": [
+          { "name": "order_id", "type": "INTEGER" },
+          { "name": "sku", "type": "VARCHAR" },
+          { "name": "quantity", "type": "INTEGER", "nullable": true },
+          { "name": "unit_price", "type": "DECIMAL(18,4)" },
+          { "name": "order_date", "type": "DATE" }
+        ]
+      }
+    },
+    {
+      "id": "costs",
+      "type": "source.csv",
+      "version": 1,
+      "config": {
+        "path": "data/costs.csv",
+        "header": true,
+        "columns": [
+          { "name": "sku", "type": "VARCHAR" },
+          { "name": "unit_cost", "type": "DECIMAL(18,4)" }
+        ]
+      }
+    },
+    {
+      "id": "valid",
+      "type": "transform.filter",
+      "version": 1,
+      "config": { "condition": { "field": "quantity", "operator": "gt", "value": 0 } }
+    },
+    {
+      "id": "joined",
+      "type": "transform.join",
+      "version": 1,
+      "config": {
+        "join_type": "left",
+        "keys": [{ "left": "sku", "right": "sku" }],
+        "conflict": "suffix"
+      }
+    },
+    {
+      "id": "output",
+      "type": "sink.parquet",
+      "version": 1,
+      "config": { "path": "output/joined.parquet", "compression": "zstd" }
+    }
+  ],
+  "edges": [
+    { "source": "orders", "source_port": "out", "target": "valid", "target_port": "in" },
+    { "source": "valid", "source_port": "out", "target": "joined", "target_port": "left" },
+    { "source": "costs", "source_port": "out", "target": "joined", "target_port": "right" },
+    { "source": "joined", "source_port": "out", "target": "output", "target_port": "in" }
+  ]
+}

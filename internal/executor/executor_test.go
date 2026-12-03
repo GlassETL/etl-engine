@@ -294,7 +294,7 @@ func TestSinkFailureKeepsUpstreamAndNotRetried(t *testing.T) {
 	}
 }
 
-func TestOfficialNodesAreNotFakeExecuted(t *testing.T) {
+func TestSkuSalesOfficialNodesRun(t *testing.T) {
 	doc, err := workflow.LoadFile(filepath.Join("..", "..", "examples", "sku_sales.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -303,14 +303,15 @@ func TestOfficialNodesAreNotFakeExecuted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := executor.Run(context.Background(), doc, executor.Options{Registry: prod, Workspace: t.TempDir()})
-	if err == nil {
-		t.Fatal("sku_sales must not pretend to run before M3 node implementations")
+	ws := t.TempDir()
+	res, err := executor.Run(context.Background(), doc, executor.Options{Registry: prod, Workspace: ws})
+	if err != nil {
+		t.Fatalf("sku_sales should run with M3 node factories: %v report=%+v", err, res)
 	}
-	if res.Report.Status != execution.StatusFailed {
-		t.Fatalf("status=%s", res.Report.Status)
+	if res.Report.Status != execution.StatusSucceeded {
+		t.Fatalf("status=%s err=%v", res.Report.Status, res.Report.Error)
 	}
-	if res.Report.Error == nil || res.Report.Error.Code != "NODE_NOT_EXECUTABLE" {
-		t.Fatalf("error=%v", res.Report.Error)
+	if res.Report.Nodes["sales"].RowCount == nil || *res.Report.Nodes["sales"].RowCount <= 0 {
+		t.Fatalf("aggregate rows=%v", res.Report.Nodes["sales"].RowCount)
 	}
 }

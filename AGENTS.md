@@ -1,6 +1,6 @@
 # etl-engine 协作约定
 
-本仓库是 GlassETL 的独立 CLI 执行内核。规格为 v0.2（2026-12-02）。已完成 M0–M2。未获下一阶段指令前，不要提前实现 M3 之后的 N/M/K 清理之外的恢复、优化模式或扩展节点空壳。
+本仓库是 GlassETL 的独立 CLI 执行内核。规格为 v0.2（2026-12-02）。已完成 M0–M3。未获下一阶段指令前，不要提前实现 M4 之后的恢复、优化模式或未经验证的 ClickHouse 重试语义。
 
 ## 范围
 
@@ -36,7 +36,7 @@ go build -o tmp/poc ./cmd/poc
 ./tmp/etl validate examples/sku_sales.json
 ```
 
-M0 集成 PoC 仍通过 `./cmd/poc` 运行。`etl run` 已在 M2 提供；官方基础节点的执行工厂属于 M3。
+M0 集成 PoC 仍通过 `./cmd/poc` 运行。`etl run` / `etl preview` / 产物清理已在 M3 提供。ClickHouse Sink 属于 M4。
 
 ## 当前依赖
 

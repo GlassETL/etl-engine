@@ -2,13 +2,14 @@
 
 GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连接器，DuckDB 负责计算，ClickHouse 负责最终分析存储，Parquet 负责可持久化交换。
 
-**当前状态：M0–M2 已通过。官方基础节点（CSV / Filter 等）的执行将在 M3 实现；现在运行 `examples/sku_sales.json` 会明确报告尚未实现执行，不会伪装成功。**
+**当前状态：M0–M3 已通过。可用 `etl run examples/sku_sales.json` 与 `examples/sku_join.json` 做单源汇总和双源 Join。ClickHouse Sink 将在 M4 实现。**
 
 ## 已完成的里程碑
 
 - **M0**：CSV → DuckDB 聚合 → Parquet / ClickHouse 的独立 PoC，见 [docs/poc-report.md](docs/poc-report.md)
 - **M1**：工作流 JSON、显式 Registry、DAG 与 JSON Schema 校验；`etl validate`、`etl nodes list`、`etl nodes describe`。见 [docs/reports/m1.md](docs/reports/m1.md)
 - **M2**：Dataset、DuckDB Session、Compiler、Executor、`events.jsonl` 可重读、取消与 blocked/skipped。见 [docs/reports/m2.md](docs/reports/m2.md)
+- **M3**：基础节点、编辑/历史预览、产物清单与 N/M/K 清理。见 [docs/reports/m3.md](docs/reports/m3.md)
 
 开发顺序见 [docs/development-plan.md](docs/development-plan.md)。
 
@@ -54,7 +55,16 @@ go build -o tmp/etl ./cmd/etl
 
 `compile` 生成计划但不执行 Sink。若节点还没有执行实现，命令会列出这些节点并以非 0 退出，不能把计划生成当成运行成功。
 
-`run` 仅支持 `debug` 模式：按拓扑逐节点真实执行，写入 `workspace/artifacts/workflows/<workflow_id>/runs/<run_id>/` 下的 `events.jsonl`、`report.json` 与节点 Parquet。当前官方基础节点尚未实现执行工厂，因此示例工作流会失败；这是预期行为。
+`run` 仅支持 `debug` 模式：按拓扑逐节点真实执行，写入 `workspace/artifacts/workflows/<workflow_id>/runs/<run_id>/` 下的 `events.jsonl`、`report.json`、`manifest.json` 与节点 Parquet。
+
+```bash
+./tmp/etl run examples/sku_sales.json --workspace workspace
+./tmp/etl preview examples/sku_sales.json --node sales --port out --limit 10
+./tmp/etl runs preview <run-id> --workspace workspace --workflow sku_sales --node sales --port out
+./tmp/etl runs pin <run-id> --workspace workspace --workflow sku_sales
+./tmp/etl artifacts prune --dry-run --workspace workspace --workflow sku_sales --workflow-file examples/sku_sales.json
+```
+
 
 ## 运行 M0 PoC
 
@@ -91,4 +101,4 @@ docker compose -f deployments/docker-compose.yml up -d
 
 ## 下一步
 
-M3：基础节点、预览、产物与 N/M/K 保留。不要把尚未实现的清理、恢复或优化模式标为已完成。
+M4：ClickHouse Sink、映射及写入报告。不要把尚未验证的不确定批次重试或 exactly-once 标为已完成。

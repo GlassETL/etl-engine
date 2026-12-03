@@ -24,7 +24,7 @@
 | M0 | **已完成真实验证** | 驱动、CGO、CSV、Parquet、ClickHouse、DECIMAL、取消；两节点物化与故障注入 | 独立 PoC 跑通两条链路，提供实测报告 |
 | M1 | **已完成真实验收** | 工作流、Registry、DAG、JSON Schema | `validate`、`nodes list/describe`；错误用例通过。报告见 [reports/m1.md](reports/m1.md) |
 | M2 | **已完成真实验收** | Dataset、Session、Compiler、Executor、事件 | 逐节点执行、真实状态、失败定位。报告见 [reports/m2.md](reports/m2.md) |
-| M3 | 未开始 | 基础节点、预览、产物及次数保留 | 单/双源运行，历史预览，N/M/K 清理 |
+| M3 | **已完成真实验收** | 基础节点、预览、产物及次数保留 | 单/双源运行，历史预览，N/M/K 清理。报告见 [reports/m3.md](reports/m3.md) |
 | M4 | 未开始 | ClickHouse Sink、映射及写入报告 | 精度、行数、失败与重试语义验证 |
 | M5 | 未开始 | Excel、MySQL、分摊及扩展节点 | 多输入多输出，金额守恒及异常输出 |
 | M6 | 未开始 | 安全、S3、恢复、混合优化、性能 | 恢复与清理保护测试，真实性能报告 |
@@ -49,6 +49,12 @@
 - 官方基础节点仍无执行工厂；`etl run examples/sku_sales.json` 会明确失败，这是预期行为，直到 M3 实现这些节点。
 - 下一阶段是 M3：基础节点、预览、产物及 N/M/K 保留。
 
+## M3 完成后的说明
+
+- 官方基础节点已可执行。`etl run examples/sku_sales.json` 与 `examples/sku_join.json` 已真实验收。
+- `etl preview`、`etl runs preview`、`etl runs pin/unpin`、`etl artifacts prune` 已提供。
+- 下一阶段是 M4：ClickHouse Sink 与写入语义。
+
 ## 明确未实施
 
-优化模式（optimized / hybrid）的执行、检查点恢复、产物保留 N/M/K 的清理、RustFS / S3、Allocation 分摊节点、官方基础节点的执行、`etl preview` 均未实施，不得视为已交付。`etl validate`、`etl nodes list/describe`、`etl compile`、`etl run`（针对已实现工厂的节点）与 `etl runs inspect` 已交付。
+优化模式（optimized / hybrid）的执行、检查点恢复、RustFS / S3、Allocation 分摊节点、ClickHouse Sink、Excel/MySQL 扩展节点均未实施，不得视为已交付。基础节点执行、预览与 N/M/K 清理已在 M3 交付。

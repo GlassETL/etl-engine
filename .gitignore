@@ -37,3 +37,6 @@ Thumbs.db
 # Coverage
 coverage.out
 coverage.html
+
+# Example sink outputs from local runs
+/examples/output/

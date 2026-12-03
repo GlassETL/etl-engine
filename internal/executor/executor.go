@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/GlassETL/etl-engine/internal/artifact"
 	"github.com/GlassETL/etl-engine/internal/compiler"
 	"github.com/GlassETL/etl-engine/internal/dataset"
 	eng "github.com/GlassETL/etl-engine/internal/engine/duckdb"
@@ -26,6 +27,8 @@ type Options struct {
 	KeepTemp       bool
 	SkipParquet    bool
 	AllowTestNodes bool
+	TargetNode     string
+	SkipSinks      bool
 }
 
 // Result is a finished run plus its report and event log path.
@@ -54,6 +57,9 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if opts.WorkflowDir == "" && doc != nil && doc.SourceDir != "" {
+		opts.WorkflowDir = doc.SourceDir
 	}
 
 	runID := opts.RunID
@@ -103,6 +109,7 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 		}
 		_, _ = log.Append(execution.Event{RunID: runID, Type: execution.EventRunStatus, Status: status, Error: execErr})
 		_ = execution.WriteReport(layout.ReportPath, *rep)
+		_, _ = artifact.BuildFromReport(layout, rep, artifact.IsPinned(layout.RunDir))
 		if status == execution.StatusSucceeded {
 			return &Result{Report: rep, Layout: layout}, nil
 		}
