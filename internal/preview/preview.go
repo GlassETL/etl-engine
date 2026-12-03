@@ -188,6 +188,12 @@ func subgraphForPreview(doc *workflow.Document, reg *node.Registry, nodeID, port
 			edges = append(edges, e)
 		}
 	}
+	if ns == nil {
+		ns = []workflow.Node{}
+	}
+	if edges == nil {
+		edges = []workflow.Edge{}
+	}
 	subWF := wf
 	subWF.Nodes = ns
 	subWF.Edges = edges
