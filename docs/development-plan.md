@@ -23,7 +23,7 @@
 |------|------|------|----------|
 | M0 | **已完成真实验证** | 驱动、CGO、CSV、Parquet、ClickHouse、DECIMAL、取消；两节点物化与故障注入 | 独立 PoC 跑通两条链路，提供实测报告 |
 | M1 | **已完成真实验收** | 工作流、Registry、DAG、JSON Schema | `validate`、`nodes list/describe`；错误用例通过。报告见 [reports/m1.md](reports/m1.md) |
-| M2 | 未开始 | Dataset、Session、Compiler、Executor、事件 | 逐节点执行、真实状态、失败定位 |
+| M2 | **已完成真实验收** | Dataset、Session、Compiler、Executor、事件 | 逐节点执行、真实状态、失败定位。报告见 [reports/m2.md](reports/m2.md) |
 | M3 | 未开始 | 基础节点、预览、产物及次数保留 | 单/双源运行，历史预览，N/M/K 清理 |
 | M4 | 未开始 | ClickHouse Sink、映射及写入报告 | 精度、行数、失败与重试语义验证 |
 | M5 | 未开始 | Excel、MySQL、分摊及扩展节点 | 多输入多输出，金额守恒及异常输出 |
@@ -43,6 +43,12 @@
 - `cmd/poc` 仍用于复现 M0，不要把它改造成完整引擎。
 - 下一阶段是 M2（Dataset、Session、Compiler、Executor、事件）。optimized / hybrid 执行、检查点恢复、N/M/K 清理、ClickHouse Sink、Allocation、RustFS / S3 均未实施。
 
+## M2 完成后的说明
+
+- 执行入口是 `etl run` / `etl compile` / `etl runs inspect`。默认 debug，逐节点物化并写 `events.jsonl` 与 `report.json`。
+- 官方基础节点仍无执行工厂；`etl run examples/sku_sales.json` 会明确失败，这是预期行为，直到 M3 实现这些节点。
+- 下一阶段是 M3：基础节点、预览、产物及 N/M/K 保留。
+
 ## 明确未实施
 
-优化模式（optimized / hybrid）的执行、检查点恢复、产物保留 N/M/K 的清理、RustFS / S3、Allocation 分摊节点、执行类 CLI（`etl run` / `preview` / `compile` 等）均未实施，不得视为已交付。`etl validate` 与 `etl nodes list/describe` 已在 M1 交付。
+优化模式（optimized / hybrid）的执行、检查点恢复、产物保留 N/M/K 的清理、RustFS / S3、Allocation 分摊节点、官方基础节点的执行、`etl preview` 均未实施，不得视为已交付。`etl validate`、`etl nodes list/describe`、`etl compile`、`etl run`（针对已实现工厂的节点）与 `etl runs inspect` 已交付。

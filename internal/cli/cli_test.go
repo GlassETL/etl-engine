@@ -84,3 +84,29 @@ func TestValidateExampleAndErrors(t *testing.T) {
 		t.Fatalf("stderr: %s", errOut)
 	}
 }
+
+func TestCompileOfficialWorkflow(t *testing.T) {
+	example := filepath.Join("..", "..", "examples", "sku_sales.json")
+	out, errOut, err := run(t, "compile", example)
+	if err == nil {
+		t.Fatal("compile should report unimplemented official node execution")
+	}
+	if !strings.Contains(out, "sku_sales") {
+		t.Fatalf("stdout=%s", out)
+	}
+	if !strings.Contains(errOut, "尚未实现执行") && !strings.Contains(err.Error(), "尚未实现执行") {
+		t.Fatalf("err=%v stderr=%s", err, errOut)
+	}
+}
+
+func TestRunRejectsOfficialWorkflow(t *testing.T) {
+	example := filepath.Join("..", "..", "examples", "sku_sales.json")
+	ws := t.TempDir()
+	_, errOut, err := run(t, "run", example, "--workspace", ws)
+	if err == nil {
+		t.Fatal("run must not fake success for unimplemented nodes")
+	}
+	if !strings.Contains(errOut, "NODE_NOT_EXECUTABLE") && !strings.Contains(err.Error(), "尚未实现") && !strings.Contains(err.Error(), "NODE_NOT_EXECUTABLE") {
+		t.Fatalf("err=%v stderr=%s", err, errOut)
+	}
+}

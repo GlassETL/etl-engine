@@ -2,12 +2,13 @@
 
 GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连接器，DuckDB 负责计算，ClickHouse 负责最终分析存储，Parquet 负责可持久化交换。
 
-**当前状态：M0 技术验证与 M1 工作流协议 / Registry / DAG 校验已通过。本仓库还不是完整执行引擎：没有 Session、Executor 或 `etl run`。**
+**当前状态：M0–M2 已通过。官方基础节点（CSV / Filter 等）的执行将在 M3 实现；现在运行 `examples/sku_sales.json` 会明确报告尚未实现执行，不会伪装成功。**
 
 ## 已完成的里程碑
 
 - **M0**：CSV → DuckDB 聚合 → Parquet / ClickHouse 的独立 PoC，见 [docs/poc-report.md](docs/poc-report.md)
 - **M1**：工作流 JSON、显式 Registry、DAG 与 JSON Schema 校验；`etl validate`、`etl nodes list`、`etl nodes describe`。见 [docs/reports/m1.md](docs/reports/m1.md)
+- **M2**：Dataset、DuckDB Session、Compiler、Executor、`events.jsonl` 可重读、取消与 blocked/skipped。见 [docs/reports/m2.md](docs/reports/m2.md)
 
 开发顺序见 [docs/development-plan.md](docs/development-plan.md)。
 
@@ -42,6 +43,18 @@ go build -o tmp/etl ./cmd/etl
 `validate` 不连接业务数据源，也不检查源文件是否存在。相对路径以工作流文件所在目录为基准，默认不允许逃到该目录之外。若数据在其他受控目录，使用 `--allowed-dir`。
 
 节点目录包含中文名称、分类、端口、配置 Schema 和 UI hints，供后续 Studio 可视化表单使用。M4/M5 节点尚未注册。
+
+## M2：编译与执行
+
+```bash
+./tmp/etl compile examples/sku_sales.json
+./tmp/etl run examples/sku_sales.json --workspace workspace
+./tmp/etl runs inspect <run-id> --workspace workspace --workflow sku_sales --events
+```
+
+`compile` 生成计划但不执行 Sink。若节点还没有执行实现，命令会列出这些节点并以非 0 退出，不能把计划生成当成运行成功。
+
+`run` 仅支持 `debug` 模式：按拓扑逐节点真实执行，写入 `workspace/artifacts/workflows/<workflow_id>/runs/<run_id>/` 下的 `events.jsonl`、`report.json` 与节点 Parquet。当前官方基础节点尚未实现执行工厂，因此示例工作流会失败；这是预期行为。
 
 ## 运行 M0 PoC
 
@@ -78,4 +91,4 @@ docker compose -f deployments/docker-compose.yml up -d
 
 ## 下一步
 
-M2：Dataset、Session、Compiler、Executor 与执行事件。不要提前生成后续里程碑的空壳实现。
+M3：基础节点、预览、产物与 N/M/K 保留。不要把尚未实现的清理、恢复或优化模式标为已完成。

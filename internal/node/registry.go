@@ -9,8 +9,9 @@ import (
 // Registry holds explicitly registered node definitions.
 // Registration is done at process start; there is no init-time hook.
 type Registry struct {
-	mu   sync.RWMutex
-	defs map[key]*Definition
+	mu        sync.RWMutex
+	defs      map[key]*Definition
+	factories map[key]Factory
 }
 
 type key struct {
@@ -20,7 +21,7 @@ type key struct {
 
 // NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
-	return &Registry{defs: make(map[key]*Definition)}
+	return &Registry{defs: make(map[key]*Definition), factories: make(map[key]Factory)}
 }
 
 // Register adds a definition. Duplicate type+version is rejected.
@@ -95,4 +96,49 @@ func (r *Registry) Versions(typ string) []int {
 	}
 	sort.Ints(vers)
 	return vers
+}
+
+// RegisterFactory attaches an execution factory to an already registered definition.
+func (r *Registry) RegisterFactory(typ string, version int, factory Factory) error {
+	if factory == nil {
+		return fmt.Errorf("节点 %s@%d 的执行工厂不能为空", typ, version)
+	}
+	k := key{typ: typ, ver: version}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.defs[k]; !ok {
+		return fmt.Errorf("不能为未注册的节点类型 %s@%d 登记执行工厂", typ, version)
+	}
+	if _, ok := r.factories[k]; ok {
+		return fmt.Errorf("节点 %s@%d 的执行工厂已登记，不能重复登记", typ, version)
+	}
+	r.factories[k] = factory
+	return nil
+}
+
+// NewOperator constructs an operator if a factory is registered.
+func (r *Registry) NewOperator(spec NodeSpec) (Operator, *Definition, error) {
+	def, err := r.Lookup(spec.Type, spec.Version)
+	if err != nil {
+		return nil, nil, err
+	}
+	r.mu.RLock()
+	f, ok := r.factories[key{typ: spec.Type, ver: spec.Version}]
+	r.mu.RUnlock()
+	if !ok {
+		return nil, def, fmt.Errorf("节点 %s@%d（%s）尚未实现执行，不能开始运行", spec.Type, spec.Version, spec.ID)
+	}
+	op, err := f(spec, def)
+	if err != nil {
+		return nil, def, err
+	}
+	return op, def, nil
+}
+
+// HasFactory reports whether an execution factory exists.
+func (r *Registry) HasFactory(typ string, version int) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, ok := r.factories[key{typ: typ, ver: version}]
+	return ok
 }
