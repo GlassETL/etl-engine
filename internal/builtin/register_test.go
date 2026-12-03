@@ -15,7 +15,7 @@ func TestRegisterAllM3Definitions(t *testing.T) {
 	want := []string{
 		"source.csv", "source.parquet",
 		"transform.select", "transform.filter", "transform.expression", "transform.join", "transform.aggregate",
-		"sink.console", "sink.parquet",
+		"sink.clickhouse", "sink.console", "sink.parquet",
 	}
 	if len(list) != len(want) {
 		t.Fatalf("got %d definitions, want %d", len(list), len(want))

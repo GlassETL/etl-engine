@@ -81,6 +81,10 @@ func Definitions() ([]node.Definition, error) {
 	if err != nil {
 		return nil, err
 	}
+	chSink, err := loadSchema("sink.clickhouse.v1.json")
+	if err != nil {
+		return nil, err
+	}
 
 	in := func(name, title string, required, multiple bool) node.Port {
 		return node.Port{Name: name, TitleZH: title, Required: required, Multiple: multiple}
@@ -270,6 +274,32 @@ func Definitions() ([]node.Definition, error) {
 				Controls: map[string]node.ControlHint{
 					"path":        {Widget: "file-path", LabelZH: "输出路径", Example: "output/sales.parquet"},
 					"compression": {Widget: "enum", LabelZH: "压缩方式", Example: "zstd"},
+				},
+			},
+		},
+
+		{
+			Type:          "sink.clickhouse",
+			Version:       1,
+			Category:      node.CategorySink,
+			Title:         "ClickHouse",
+			TitleZH:       "ClickHouse 输出",
+			Description:   "Append rows to a pre-created ClickHouse table using bounded official batches.",
+			DescriptionZH: "将结果以有界批次写入预先创建的 ClickHouse 表。写入失败或确认不确定时不会自动重试。",
+			Inputs:        []node.Port{in("in", "输入", true, false)},
+			ConfigSchema:  chSink,
+			UIHints: node.UIHints{
+				PaletteGroup:   "output",
+				PaletteGroupZH: "输出",
+				CustomEditor:   "clickhouse-sink",
+				Controls: map[string]node.ControlHint{
+					"connection":            {Widget: "connection-select", LabelZH: "数据连接", HelpZH: "选择已配置的 ClickHouse 连接，工作流只引用连接 ID"},
+					"database":              {Widget: "text", LabelZH: "数据库", Example: "dwd"},
+					"table":                 {Widget: "text", LabelZH: "目标表", HelpZH: "目标表需预先创建，当前仅支持追加写入", Example: "sku_sales"},
+					"columns":               {Widget: "column-mapping", LabelZH: "字段映射", FieldSource: "input", HelpZH: "将输入字段映射到目标列。金额请使用 DECIMAL，禁止用浮点计算"},
+					"include_run_id_column": {Widget: "text", LabelZH: "写入运行编号的列", Example: "run_id", Advanced: true},
+					"batch_rows":            {Widget: "number", LabelZH: "每批最大行数", Example: "10000", Advanced: true},
+					"batch_bytes":           {Widget: "number", LabelZH: "每批估算字节上限", Example: "16777216", Advanced: true},
 				},
 			},
 		},

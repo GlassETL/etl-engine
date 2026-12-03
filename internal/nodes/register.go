@@ -20,6 +20,7 @@ func RegisterFactories(reg *node.Registry) error {
 		{"transform.aggregate", 1, newAggregate},
 		{"sink.console", 1, newConsoleSink},
 		{"sink.parquet", 1, newParquetSink},
+		{"sink.clickhouse", 1, newClickHouseSink},
 	} {
 		if err := reg.RegisterFactory(it.typ, it.ver, it.fn); err != nil {
 			return err

@@ -11,7 +11,7 @@
 | duckdb-go | v2.20001.0 | 官方模块 `github.com/duckdb/duckdb-go/v2`，捆绑 DuckDB v2.0.1 |
 | clickhouse-go | v2.52.0 | 官方模块 `github.com/ClickHouse/clickhouse-go/v2`，原生协议 + `PrepareBatch` |
 | shopspring/decimal | v1.6.0 | ClickHouse `Decimal` 的官方映射类型，也用于精确比较 |
-| ClickHouse Server | 本机实测 26.12.1.1533（官方单二进制）；Compose 镜像建议 `clickhouse/clickhouse-server:26.11.7` | 见 `deployments/docker-compose.yml` |
+| ClickHouse Server | 本机实测 26.12.1.1533（M0）/ 26.12.1.1535（M4）（官方单二进制）；Compose 镜像建议 `clickhouse/clickhouse-server:26.11.7` | 见 `deployments/docker-compose.yml` |
 | jsonschema/v6 | v6.0.2 | Draft 2020-12，用于工作流与节点配置校验（M1） |
 | cobra | v1.10.1 | `etl` CLI（M1） |
 
@@ -25,7 +25,7 @@
 | M1 | **已完成真实验收** | 工作流、Registry、DAG、JSON Schema | `validate`、`nodes list/describe`；错误用例通过。报告见 [reports/m1.md](reports/m1.md) |
 | M2 | **已完成真实验收** | Dataset、Session、Compiler、Executor、事件 | 逐节点执行、真实状态、失败定位。报告见 [reports/m2.md](reports/m2.md) |
 | M3 | **已完成真实验收** | 基础节点、预览、产物及次数保留 | 单/双源运行，历史预览，N/M/K 清理。报告见 [reports/m3.md](reports/m3.md) |
-| M4 | 未开始 | ClickHouse Sink、映射及写入报告 | 精度、行数、失败与重试语义验证 |
+| M4 | **已完成真实验收** | ClickHouse Sink、映射及写入报告 | 精度、行数、部分失败与禁止盲目重试。报告见 [reports/m4.md](reports/m4.md) |
 | M5 | 未开始 | Excel、MySQL、分摊及扩展节点 | 多输入多输出，金额守恒及异常输出 |
 | M6 | 未开始 | 安全、S3、恢复、混合优化、性能 | 恢复与清理保护测试，真实性能报告 |
 
@@ -55,6 +55,13 @@
 - `etl preview`、`etl runs preview`、`etl runs pin/unpin`、`etl artifacts prune` 已提供。
 - 下一阶段是 M4：ClickHouse Sink 与写入语义。
 
+## M4 完成后的说明
+
+- `sink.clickhouse` 已可执行。`etl run examples/sku_sales_ch.json --connections examples/connections.example.json` 已在本机官方 ClickHouse 上真实验收。
+- 工作流只引用连接 ID；凭据来自 `password_env`。每批 `Send` 成功后才确认行数；失败或确认不确定时不自动重试。
+- 节点目录与 UI hints 已包含 ClickHouse 输出的中文表单提示，供后续 Studio 可视化配置；引擎本身仍是 CLI。
+- 下一阶段是 M5：Excel、MySQL、Allocation 及扩展节点。
+
 ## 明确未实施
 
-优化模式（optimized / hybrid）的执行、检查点恢复、RustFS / S3、Allocation 分摊节点、ClickHouse Sink、Excel/MySQL 扩展节点均未实施，不得视为已交付。基础节点执行、预览与 N/M/K 清理已在 M3 交付。
+优化模式（optimized / hybrid）的执行、检查点恢复、RustFS / S3、Allocation 分摊节点、Excel/MySQL 扩展节点均未实施，不得视为已交付。ClickHouse 追加写入、精度拒绝与禁止盲目重试已在 M4 交付；exactly-once 与自动建表仍未实施。

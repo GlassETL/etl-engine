@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 
+	"github.com/GlassETL/etl-engine/internal/connection"
 	"github.com/GlassETL/etl-engine/internal/dataset"
 )
 
@@ -61,6 +62,7 @@ type Env struct {
 	Session     Session
 	WorkflowDir string
 	AllowedDirs []string
+	Connections map[string]connection.Resolved
 }
 
 // Session is the subset of a DuckDB session needed by operators.

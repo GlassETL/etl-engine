@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassetl.dev/schemas/nodes/sink.clickhouse.v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["connection", "table", "columns"],
+  "properties": {
+    "connection": { "type": "string", "minLength": 1 },
+    "database": { "type": "string", "minLength": 1 },
+    "table": { "type": "string", "minLength": 1 },
+    "columns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "target"],
+        "properties": {
+          "source": { "type": "string", "minLength": 1 },
+          "target": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "include_run_id_column": { "type": "string" },
+    "batch_rows": { "type": "integer", "minimum": 1, "default": 10000 },
+    "batch_bytes": { "type": "integer", "minimum": 1, "default": 16777216 }
+  }
+}

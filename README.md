@@ -2,7 +2,7 @@
 
 GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连接器，DuckDB 负责计算，ClickHouse 负责最终分析存储，Parquet 负责可持久化交换。
 
-**当前状态：M0–M3 已通过。可用 `etl run examples/sku_sales.json` 与 `examples/sku_join.json` 做单源汇总和双源 Join。ClickHouse Sink 将在 M4 实现。**
+**当前状态：M0–M4 已通过。可用 `etl run examples/sku_sales.json`、`examples/sku_join.json` 做单源汇总和双源 Join，并用 `examples/sku_sales_ch.json` 将结果追加写入预先创建的 ClickHouse 表。**
 
 ## 已完成的里程碑
 
@@ -10,6 +10,7 @@ GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连�
 - **M1**：工作流 JSON、显式 Registry、DAG 与 JSON Schema 校验；`etl validate`、`etl nodes list`、`etl nodes describe`。见 [docs/reports/m1.md](docs/reports/m1.md)
 - **M2**：Dataset、DuckDB Session、Compiler、Executor、`events.jsonl` 可重读、取消与 blocked/skipped。见 [docs/reports/m2.md](docs/reports/m2.md)
 - **M3**：基础节点、编辑/历史预览、产物清单与 N/M/K 清理。见 [docs/reports/m3.md](docs/reports/m3.md)
+- **M4**：`sink.clickhouse`、列映射、有界批次写入报告。见 [docs/reports/m4.md](docs/reports/m4.md)
 
 开发顺序见 [docs/development-plan.md](docs/development-plan.md)。
 
@@ -43,7 +44,7 @@ go build -o tmp/etl ./cmd/etl
 
 `validate` 不连接业务数据源，也不检查源文件是否存在。相对路径以工作流文件所在目录为基准，默认不允许逃到该目录之外。若数据在其他受控目录，使用 `--allowed-dir`。
 
-节点目录包含中文名称、分类、端口、配置 Schema 和 UI hints，供后续 Studio 可视化表单使用。M4/M5 节点尚未注册。
+节点目录包含中文名称、分类、端口、配置 Schema 和 UI hints，供后续 Studio 可视化表单使用（连接选择、字段映射、中文标签与示例）。不要要求业务人员在默认路径手写 SQL / JSON / YAML；受控编辑器只作为高级入口。M5 扩展节点尚未注册。不得为演示伪造未实现能力。
 
 ## M2：编译与执行
 
@@ -64,6 +65,19 @@ go build -o tmp/etl ./cmd/etl
 ./tmp/etl runs pin <run-id> --workspace workspace --workflow sku_sales
 ./tmp/etl artifacts prune --dry-run --workspace workspace --workflow sku_sales --workflow-file examples/sku_sales.json
 ```
+
+## M4：写入 ClickHouse
+
+先在 ClickHouse 中预先创建目标库表，再准备一份只含 `password_env` 的连接文件（可参考 `examples/connections.example.json`，不要提交明文密码）。
+
+```bash
+export CH_PASSWORD=    # 本地 default 空密码仅用于 PoC
+./tmp/etl connections test warehouse --connections examples/connections.example.json
+./tmp/etl run examples/sku_sales_ch.json --workspace workspace --connections examples/connections.example.json
+```
+
+工作流只引用连接 ID。写入失败或批次确认不确定时不会自动重试，也不会声称 exactly-once。上游计算产物会保留。
+
 
 
 ## 运行 M0 PoC
@@ -89,7 +103,7 @@ mkdir -p .local/ch-run && cd .local/ch-run
 /path/to/clickhouse server -- --listen_host=127.0.0.1
 ```
 
-默认用户 `default`，本地空密码仅用于 PoC。数据目录位于当前工作目录，不要把 `.local/` 提交到 Git。本仓库 M0 实测版本为 `26.12.1.1533`。
+默认用户 `default`，本地空密码仅用于 PoC。数据目录位于当前工作目录，不要把 `.local/` 提交到 Git。本仓库 M0 实测版本为 `26.12.1.1533`；M4 本机实测为 `26.12.1.1535`。
 
 方式 B：Docker Compose
 
@@ -101,4 +115,4 @@ docker compose -f deployments/docker-compose.yml up -d
 
 ## 下一步
 
-M4：ClickHouse Sink、映射及写入报告。不要把尚未验证的不确定批次重试或 exactly-once 标为已完成。
+M5：Excel、MySQL、Allocation 及扩展节点。不要把未实现节点或 exactly-once 写入标为已完成。

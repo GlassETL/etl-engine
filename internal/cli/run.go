@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/GlassETL/etl-engine/internal/connection"
 	"github.com/GlassETL/etl-engine/internal/execution"
 	"github.com/GlassETL/etl-engine/internal/executor"
 	"github.com/GlassETL/etl-engine/internal/node"
@@ -14,7 +15,7 @@ import (
 
 func newRunCommand(reg *node.Registry, stdout, stderr io.Writer) *cobra.Command {
 	var allowed []string
-	var workspace string
+	var workspace, connectionsPath string
 	cmd := &cobra.Command{
 		Use:   "run <workflow.json>",
 		Short: "按 debug 模式逐节点真实执行工作流",
@@ -24,11 +25,23 @@ func newRunCommand(reg *node.Registry, stdout, stderr io.Writer) *cobra.Command 
 			if err != nil {
 				return err
 			}
+			var conns map[string]connection.Resolved
+			if connectionsPath != "" {
+				file, err := connection.LoadFile(connectionsPath)
+				if err != nil {
+					return err
+				}
+				conns, err = file.Resolve()
+				if err != nil {
+					return err
+				}
+			}
 			res, err := executor.Run(cmd.Context(), doc, executor.Options{
 				Registry:    reg,
 				Workspace:   workspace,
 				WorkflowDir: doc.SourceDir,
 				AllowedDirs: allowed,
+				Connections: conns,
 			})
 			if res != nil && res.Report != nil {
 				printRun(stdout, res.Report)
@@ -47,6 +60,7 @@ func newRunCommand(reg *node.Registry, stdout, stderr io.Writer) *cobra.Command 
 	}
 	cmd.Flags().StringSliceVar(&allowed, "allowed-dir", nil, "额外允许的数据路径根目录")
 	cmd.Flags().StringVar(&workspace, "workspace", "workspace", "运行工作目录（产物与事件写入其中）")
+	cmd.Flags().StringVar(&connectionsPath, "connections", "", "连接配置文件（凭据只从环境变量读取）")
 	return cmd
 }
 

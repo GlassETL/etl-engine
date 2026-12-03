@@ -11,7 +11,7 @@ import (
 )
 
 // Version is the CLI version string for this milestone.
-const Version = "0.2.0-m3"
+const Version = "0.2.0-m4"
 
 // Options configures CLI IO and the node registry.
 type Options struct {
@@ -56,6 +56,7 @@ func NewRoot(opts Options) (*cobra.Command, error) {
 	root.AddCommand(newRunsCommand(stdout, stderr))
 	root.AddCommand(newPreviewCommand(reg, stdout, stderr))
 	root.AddCommand(newArtifactsCommand(stdout, stderr))
+	root.AddCommand(newConnectionsCommand(stdout, stderr))
 	return root, nil
 }
 

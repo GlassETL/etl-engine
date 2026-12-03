@@ -8,6 +8,7 @@ import (
 
 	"github.com/GlassETL/etl-engine/internal/artifact"
 	"github.com/GlassETL/etl-engine/internal/compiler"
+	"github.com/GlassETL/etl-engine/internal/connection"
 	"github.com/GlassETL/etl-engine/internal/dataset"
 	eng "github.com/GlassETL/etl-engine/internal/engine/duckdb"
 	"github.com/GlassETL/etl-engine/internal/execution"
@@ -29,6 +30,7 @@ type Options struct {
 	AllowTestNodes bool
 	TargetNode     string
 	SkipSinks      bool
+	Connections    map[string]connection.Resolved
 }
 
 // Result is a finished run plus its report and event log path.
@@ -270,6 +272,7 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 		Session:     sess,
 		WorkflowDir: opts.WorkflowDir,
 		AllowedDirs: opts.AllowedDirs,
+		Connections: envConnections(opts),
 	}
 	inputs := collectInputs(n.ID, graph, outputs)
 
@@ -334,6 +337,11 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 		setNode(rep, log, layout.RunID, *n, execution.StatusCompiled, "compiled", &start, nil)
 		setNode(rep, log, layout.RunID, *n, execution.StatusRunning, "running", &start, nil)
 		res, err := sk.Write(ctx, env, inputs)
+		if res != nil && res.RowCount != nil {
+			st := rep.Nodes[n.ID]
+			st.RowCount = res.RowCount
+			rep.Nodes[n.ID] = st
+		}
 		if err != nil {
 			return failNode(ctx, rep, log, layout.RunID, *n, start, "running", err)
 		}
@@ -549,4 +557,8 @@ func merge(sets ...map[string]bool) map[string]bool {
 		}
 	}
 	return out
+}
+
+func envConnections(opts Options) map[string]connection.Resolved {
+	return opts.Connections
 }

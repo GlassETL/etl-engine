@@ -1,0 +1,12 @@
+{
+  "connections": {
+    "warehouse": {
+      "type": "clickhouse",
+      "host": "127.0.0.1",
+      "port": 9000,
+      "database": "etl_m4",
+      "username": "default",
+      "password_env": "CH_PASSWORD"
+    }
+  }
+}
