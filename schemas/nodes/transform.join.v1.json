@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassetl.dev/schemas/nodes/transform.join.v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["join_type", "keys"],
+  "properties": {
+    "join_type": {
+      "type": "string",
+      "enum": ["inner", "left", "right", "full"]
+    },
+    "keys": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["left", "right"],
+        "properties": {
+          "left": { "type": "string", "minLength": 1 },
+          "right": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "conflict": {
+      "type": "string",
+      "enum": ["suffix", "prefix", "drop_right", "error"],
+      "default": "suffix"
+    },
+    "validate_cardinality": { "type": "boolean", "default": false }
+  }
+}

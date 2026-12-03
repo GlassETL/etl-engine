@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassetl.dev/schemas/nodes/source.csv.v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["path"],
+  "properties": {
+    "path": { "type": "string", "minLength": 1 },
+    "header": { "type": "boolean", "default": true },
+    "delimiter": { "type": "string", "minLength": 1, "maxLength": 1, "default": "," },
+    "encoding": {
+      "type": "string",
+      "enum": ["utf-8", "gbk", "gb18030"],
+      "default": "utf-8"
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "minLength": 1 },
+          "nullable": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

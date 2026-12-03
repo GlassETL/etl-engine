@@ -12,6 +12,8 @@
 | clickhouse-go | v2.52.0 | 官方模块 `github.com/ClickHouse/clickhouse-go/v2`，原生协议 + `PrepareBatch` |
 | shopspring/decimal | v1.6.0 | ClickHouse `Decimal` 的官方映射类型，也用于精确比较 |
 | ClickHouse Server | 本机实测 26.12.1.1533（官方单二进制）；Compose 镜像建议 `clickhouse/clickhouse-server:26.11.7` | 见 `deployments/docker-compose.yml` |
+| jsonschema/v6 | v6.0.2 | Draft 2020-12，用于工作流与节点配置校验（M1） |
+| cobra | v1.10.1 | `etl` CLI（M1） |
 
 查阅的官方资料：DuckDB 文档、[duckdb-go README](https://github.com/duckdb/duckdb-go)、[clickhouse-go README / TYPES.md](https://github.com/ClickHouse/clickhouse-go)、[ClickHouse 快速安装](https://clickhouse.com/docs/get-started/setup/self-managed/quick-install)。
 
@@ -20,7 +22,7 @@
 | 阶段 | 状态 | 任务 | 验收门槛 |
 |------|------|------|----------|
 | M0 | **已完成真实验证** | 驱动、CGO、CSV、Parquet、ClickHouse、DECIMAL、取消；两节点物化与故障注入 | 独立 PoC 跑通两条链路，提供实测报告 |
-| M1 | 未开始 | 工作流、Registry、DAG、JSON Schema | `validate`、`nodes list/describe`；错误用例通过 |
+| M1 | **已完成真实验收** | 工作流、Registry、DAG、JSON Schema | `validate`、`nodes list/describe`；错误用例通过。报告见 [reports/m1.md](reports/m1.md) |
 | M2 | 未开始 | Dataset、Session、Compiler、Executor、事件 | 逐节点执行、真实状态、失败定位 |
 | M3 | 未开始 | 基础节点、预览、产物及次数保留 | 单/双源运行，历史预览，N/M/K 清理 |
 | M4 | 未开始 | ClickHouse Sink、映射及写入报告 | 精度、行数、失败与重试语义验证 |
@@ -33,6 +35,14 @@
 2. 将本 PoC 中已验证的会话、DECIMAL、有界批量写入与取消语义，作为 M2 Session / M4 Sink 的约束，而不是把 `cmd/poc` 直接升级成引擎。
 3. Compose 与本机单二进制两种 ClickHouse 启动方式都应保留；集成测试继续通过环境变量注入地址和凭据。
 
+
+## M1 完成后的说明
+
+- CLI 入口是 `cmd/etl`，节点契约在 `internal/node` 与 `internal/builtin` 显式注册，工作流校验在 `internal/workflow`。
+- 已注册节点定义带有中文名称、分类、端口与 UI hints，供 Studio 可视化表单使用；本阶段没有执行实现。
+- `cmd/poc` 仍用于复现 M0，不要把它改造成完整引擎。
+- 下一阶段是 M2（Dataset、Session、Compiler、Executor、事件）。optimized / hybrid 执行、检查点恢复、N/M/K 清理、ClickHouse Sink、Allocation、RustFS / S3 均未实施。
+
 ## 明确未实施
 
-优化模式（optimized / hybrid）、检查点恢复、产物保留 N/M/K、RustFS / S3、Allocation 分摊节点、完整 CLI（`etl run` 等）均未实施，不得视为已交付。
+优化模式（optimized / hybrid）的执行、检查点恢复、产物保留 N/M/K 的清理、RustFS / S3、Allocation 分摊节点、执行类 CLI（`etl run` / `preview` / `compile` 等）均未实施，不得视为已交付。`etl validate` 与 `etl nodes list/describe` 已在 M1 交付。
