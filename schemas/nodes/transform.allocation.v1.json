@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_id_field",
+    "amount_field",
+    "target_keys",
+    "method",
+    "precision"
+  ],
+  "properties": {
+    "source_id_field": {
+      "type": "string",
+      "minLength": 1
+    },
+    "amount_field": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_keys": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "join_keys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "average",
+        "weighted"
+      ]
+    },
+    "weight_field": {
+      "type": "string"
+    },
+    "precision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18
+    },
+    "remainder_strategy": {
+      "type": "string",
+      "enum": [
+        "largest_remainder"
+      ]
+    },
+    "zero_weight_strategy": {
+      "type": "string",
+      "enum": [
+        "reject"
+      ]
+    },
+    "unmatched_strategy": {
+      "type": "string",
+      "enum": [
+        "reject"
+      ]
+    }
+  }
+}

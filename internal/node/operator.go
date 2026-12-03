@@ -41,6 +41,13 @@ type Sink interface {
 	Write(ctx context.Context, env *Env, inputs dataset.Inputs) (*WriteResult, error)
 }
 
+// Materializer produces one or more output tables directly (for example allocation).
+// It is used when a transform cannot be expressed as a single SQL query per port.
+type Materializer interface {
+	Operator
+	Materialize(ctx context.Context, env *Env, inputs dataset.Inputs) (dataset.Outputs, error)
+}
+
 // Compiled is a port-level query ready to be materialized. It is not a success status.
 type Compiled struct {
 	Port string
@@ -74,6 +81,9 @@ type Session interface {
 	CopyToParquet(ctx context.Context, node, table, dest, compression string) error
 	Count(ctx context.Context, node, table string) (*int64, error)
 	DescribeTable(ctx context.Context, node, table string) (dataset.Schema, error)
+	CreateTable(ctx context.Context, node, table string, schema dataset.Schema) error
+	InsertRows(ctx context.Context, node, table string, columns []dataset.Field, rows [][]any) error
+	CopyToCSV(ctx context.Context, node, table, dest, delimiter string, header bool) error
 }
 
 // Factory constructs an operator for a node. It must not be registered from init().

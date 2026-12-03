@@ -3,6 +3,7 @@ package connection
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -12,22 +13,28 @@ type File struct {
 	Connections map[string]Config `json:"connections"`
 }
 
-// Config is the stored connection description. Password comes from an env var.
+// Config is the stored connection description. Secrets come from env vars.
 type Config struct {
-	Type        string `json:"type"`
-	Host        string `json:"host"`
-	Port        int    `json:"port"`
-	Database    string `json:"database"`
-	Username    string `json:"username"`
-	PasswordEnv string `json:"password_env"`
+	Type         string `json:"type"`
+	Host         string `json:"host,omitempty"`
+	Port         int    `json:"port,omitempty"`
+	Database     string `json:"database,omitempty"`
+	Username     string `json:"username,omitempty"`
+	PasswordEnv  string `json:"password_env,omitempty"`
+	URIEnv       string `json:"uri_env,omitempty"`
+	AppID        string `json:"app_id,omitempty"`
+	AppSecretEnv string `json:"app_secret_env,omitempty"`
+	BaseURL      string `json:"base_url,omitempty"`
 }
 
-// Resolved is a connection with the password read from the environment.
-// The password must never be logged or written to a report.
+// Resolved is a connection with secrets read from the environment.
+// Secrets must never be logged or written to a report.
 type Resolved struct {
-	ID       string
-	Config   Config
-	Password string
+	ID        string
+	Config    Config
+	Password  string
+	URI       string
+	AppSecret string
 }
 
 // LoadFile reads a connections JSON file.
@@ -45,27 +52,74 @@ func LoadFile(path string) (*File, error) {
 	if doc.Connections == nil {
 		doc.Connections = map[string]Config{}
 	}
-	for id, cfg := range doc.Connections {
-		if cfg.Type == "" || cfg.Host == "" {
-			return nil, fmt.Errorf("连接 %s 缺少 type 或 host", id)
+	lower := strings.ToLower(string(data))
+	if strings.Contains(lower, "\"password\"") {
+		// allow password_env / "password_env" which does not contain the exact `"password"`
+		if hasBarePasswordKey(lower) {
+			return nil, fmt.Errorf("连接配置不能写入明文密码，请使用 password_env 或 uri_env 引用环境变量")
 		}
-		if strings.Contains(strings.ToLower(string(data)), "\"password\"") && cfg.PasswordEnv == "" {
-			// Heuristic: reject files that embed a password field.
-			return nil, fmt.Errorf("连接配置不能写入明文密码，请使用 password_env 引用环境变量")
+	}
+	if strings.Contains(lower, "\"app_secret\"") && !strings.Contains(lower, "\"app_secret_env\"") {
+		return nil, fmt.Errorf("连接配置不能写入明文 app_secret，请使用 app_secret_env")
+	}
+	for id, cfg := range doc.Connections {
+		if err := validateConfig(id, cfg); err != nil {
+			return nil, err
 		}
 	}
 	return &doc, nil
 }
 
-// Resolve reads secrets from the environment. Missing env vars become empty passwords.
+func hasBarePasswordKey(lower string) bool {
+	// true if a JSON key exactly named password exists
+	for _, key := range []string{"\"password\":", "\"password\" :"} {
+		if strings.Contains(lower, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func validateConfig(id string, cfg Config) error {
+	if cfg.Type == "" {
+		return fmt.Errorf("连接 %s 缺少 type", id)
+	}
+	switch strings.ToLower(cfg.Type) {
+	case "clickhouse", "mysql":
+		if cfg.Host == "" {
+			return fmt.Errorf("连接 %s 缺少 host", id)
+		}
+	case "mongodb":
+		if cfg.URIEnv == "" && cfg.Host == "" {
+			return fmt.Errorf("连接 %s 请提供 host 或 uri_env", id)
+		}
+	case "feishu":
+		if cfg.AppID == "" || cfg.AppSecretEnv == "" {
+			return fmt.Errorf("连接 %s 需要 app_id 和 app_secret_env", id)
+		}
+	default:
+		if cfg.Host == "" && cfg.URIEnv == "" {
+			return fmt.Errorf("连接 %s 缺少 host", id)
+		}
+	}
+	return nil
+}
+
+// Resolve reads secrets from the environment.
 func (f *File) Resolve() (map[string]Resolved, error) {
 	out := make(map[string]Resolved, len(f.Connections))
 	for id, cfg := range f.Connections {
-		pass := ""
+		r := Resolved{ID: id, Config: cfg}
 		if cfg.PasswordEnv != "" {
-			pass = os.Getenv(cfg.PasswordEnv)
+			r.Password = os.Getenv(cfg.PasswordEnv)
 		}
-		out[id] = Resolved{ID: id, Config: cfg, Password: pass}
+		if cfg.URIEnv != "" {
+			r.URI = os.Getenv(cfg.URIEnv)
+		}
+		if cfg.AppSecretEnv != "" {
+			r.AppSecret = os.Getenv(cfg.AppSecretEnv)
+		}
+		out[id] = r
 	}
 	return out, nil
 }
@@ -76,22 +130,86 @@ func Lookup(all map[string]Resolved, id, typ string) (Resolved, error) {
 	if !ok {
 		return Resolved{}, fmt.Errorf("未找到连接 %s。请通过 --connections 提供连接配置", id)
 	}
-	if typ != "" && c.Config.Type != typ {
+	if typ != "" && !strings.EqualFold(c.Config.Type, typ) {
 		return Resolved{}, fmt.Errorf("连接 %s 的类型是 %s，不是 %s", id, c.Config.Type, typ)
 	}
 	return c, nil
 }
 
-// Addr returns host:port.
+// DefaultPort returns the conventional port for a connection type.
+func DefaultPort(typ string) int {
+	switch strings.ToLower(typ) {
+	case "clickhouse":
+		return 9000
+	case "mysql":
+		return 3306
+	case "mongodb":
+		return 27017
+	case "feishu":
+		return 443
+	default:
+		return 0
+	}
+}
+
+// Addr returns host:port, applying the type default when port is omitted.
 func (c Resolved) Addr() string {
 	port := c.Config.Port
 	if port == 0 {
-		port = 9000
+		port = DefaultPort(c.Config.Type)
 	}
 	return fmt.Sprintf("%s:%d", c.Config.Host, port)
 }
 
 // Redacted returns a log-safe summary without secrets.
 func (c Resolved) Redacted() string {
-	return fmt.Sprintf("%s@%s/%s", c.Config.Username, c.Addr(), c.Config.Database)
+	switch strings.ToLower(c.Config.Type) {
+	case "mongodb":
+		if c.Config.URIEnv != "" {
+			return fmt.Sprintf("mongodb(uri_env=%s)", c.Config.URIEnv)
+		}
+		return fmt.Sprintf("%s@%s/%s", c.Config.Username, c.Addr(), c.Config.Database)
+	case "feishu":
+		base := c.BaseURL()
+		return fmt.Sprintf("feishu app_id=%s base=%s", c.Config.AppID, base)
+	default:
+		return fmt.Sprintf("%s@%s/%s", c.Config.Username, c.Addr(), c.Config.Database)
+	}
+}
+
+// BaseURL returns the Feishu API root.
+func (c Resolved) BaseURL() string {
+	if c.Config.BaseURL != "" {
+		return strings.TrimRight(c.Config.BaseURL, "/")
+	}
+	if c.Config.Host != "" {
+		h := c.Config.Host
+		if strings.HasPrefix(h, "http://") || strings.HasPrefix(h, "https://") {
+			return strings.TrimRight(h, "/")
+		}
+		return "https://" + h
+	}
+	return "https://open.feishu.cn"
+}
+
+// MongoURI builds a client URI without logging it.
+func (c Resolved) MongoURI() (string, error) {
+	if c.URI != "" {
+		return c.URI, nil
+	}
+	if c.Config.Host == "" {
+		return "", fmt.Errorf("MongoDB 连接缺少 host 或 uri_env")
+	}
+	port := c.Config.Port
+	if port == 0 {
+		port = 27017
+	}
+	u := &url.URL{Scheme: "mongodb", Host: fmt.Sprintf("%s:%d", c.Config.Host, port)}
+	if c.Config.Username != "" {
+		u.User = url.UserPassword(c.Config.Username, c.Password)
+	}
+	if c.Config.Database != "" {
+		u.Path = "/" + c.Config.Database
+	}
+	return u.String(), nil
 }

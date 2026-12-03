@@ -305,5 +305,9 @@ func Definitions() ([]node.Definition, error) {
 		},
 	}
 
-	return defs, nil
+	m5, err := m5Definitions()
+	if err != nil {
+		return nil, err
+	}
+	return append(defs, m5...), nil
 }

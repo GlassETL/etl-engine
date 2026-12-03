@@ -7,6 +7,28 @@
       "database": "etl_m4",
       "username": "default",
       "password_env": "CH_PASSWORD"
+    },
+    "mysql_main": {
+      "type": "mysql",
+      "host": "127.0.0.1",
+      "port": 3306,
+      "database": "etl",
+      "username": "etl",
+      "password_env": "MYSQL_PASSWORD"
+    },
+    "mongo_main": {
+      "type": "mongodb",
+      "host": "127.0.0.1",
+      "port": 27017,
+      "database": "etl",
+      "username": "etl",
+      "password_env": "MONGO_PASSWORD"
+    },
+    "feishu_main": {
+      "type": "feishu",
+      "host": "open.feishu.cn",
+      "app_id": "cli_your_app_id",
+      "app_secret_env": "FEISHU_APP_SECRET"
     }
   }
 }

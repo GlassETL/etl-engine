@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "workflow_id": "sku_json",
+  "name": "JSON 读取示例",
+  "execution": { "mode": "debug" },
+  "nodes": [
+    {
+      "id": "orders",
+      "type": "source.json",
+      "version": 1,
+      "config": {
+        "path": "data/orders.json",
+        "columns": [
+          {"name": "order_id", "type": "INTEGER"},
+          {"name": "sku", "type": "VARCHAR"},
+          {"name": "quantity", "type": "INTEGER"},
+          {"name": "unit_price", "type": "DECIMAL(18,4)"},
+          {"name": "order_date", "type": "DATE"}
+        ]
+      }
+    },
+    {
+      "id": "renamed",
+      "type": "transform.rename",
+      "version": 1,
+      "config": { "mappings": [{"from": "sku", "to": "sku_code"}] }
+    },
+    {
+      "id": "limited",
+      "type": "transform.limit",
+      "version": 1,
+      "config": { "limit": 10 }
+    }
+  ],
+  "edges": [
+    {"source": "orders", "source_port": "out", "target": "renamed", "target_port": "in"},
+    {"source": "renamed", "source_port": "out", "target": "limited", "target_port": "in"}
+  ]
+}

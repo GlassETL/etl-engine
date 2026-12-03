@@ -2,7 +2,7 @@
 
 GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连接器，DuckDB 负责计算，ClickHouse 负责最终分析存储，Parquet 负责可持久化交换。
 
-**当前状态：M0–M4 已通过。可用 `etl run examples/sku_sales.json`、`examples/sku_join.json` 做单源汇总和双源 Join，并用 `examples/sku_sales_ch.json` 将结果追加写入预先创建的 ClickHouse 表。**
+**当前状态：M0–M5 已通过。可用 CSV/Parquet/JSON/Excel 示例，以及 `examples/sku_allocation.json` 做财务分摊。MySQL、MongoDB、飞书连接器已落地；无凭据时集成标为未验证。**
 
 ## 已完成的里程碑
 
@@ -11,6 +11,7 @@ GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连�
 - **M2**：Dataset、DuckDB Session、Compiler、Executor、`events.jsonl` 可重读、取消与 blocked/skipped。见 [docs/reports/m2.md](docs/reports/m2.md)
 - **M3**：基础节点、编辑/历史预览、产物清单与 N/M/K 清理。见 [docs/reports/m3.md](docs/reports/m3.md)
 - **M4**：`sink.clickhouse`、列映射、有界批次写入报告。见 [docs/reports/m4.md](docs/reports/m4.md)
+- **M5**：Excel/JSON/MySQL/MongoDB/飞书源，分摊与扩展变换，`sink.csv`。见 [docs/reports/m5.md](docs/reports/m5.md)
 
 开发顺序见 [docs/development-plan.md](docs/development-plan.md)。
 
@@ -26,6 +27,9 @@ GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连�
 - `github.com/ClickHouse/clickhouse-go/v2 v2.52.0`
 - `github.com/santhosh-tekuri/jsonschema/v6 v6.0.2`
 - `github.com/spf13/cobra v1.10.1`
+- `github.com/xuri/excelize/v2 v2.10.0`
+- `github.com/go-sql-driver/mysql v1.9.3`
+- `go.mongodb.org/mongo-driver/v2 v2.10.1`
 
 ## M1：校验工作流与查看节点目录
 
@@ -44,7 +48,7 @@ go build -o tmp/etl ./cmd/etl
 
 `validate` 不连接业务数据源，也不检查源文件是否存在。相对路径以工作流文件所在目录为基准，默认不允许逃到该目录之外。若数据在其他受控目录，使用 `--allowed-dir`。
 
-节点目录包含中文名称、分类、端口、配置 Schema 和 UI hints，供后续 Studio 可视化表单使用（连接选择、字段映射、中文标签与示例）。不要要求业务人员在默认路径手写 SQL / JSON / YAML；受控编辑器只作为高级入口。M5 扩展节点尚未注册。不得为演示伪造未实现能力。
+节点目录包含中文名称、分类、端口、配置 Schema 和 UI hints，供后续 Studio 可视化表单使用（连接选择、字段映射、中文标签与示例）。不要要求业务人员在默认路径手写 SQL / JSON / YAML；受控编辑器只作为高级入口。M5 扩展节点与用户要求的默认数据源（MySQL、MongoDB、飞书多维表格/电子表格、CSV、Excel、Parquet、JSON）已注册。MySQL/MongoDB/真实飞书云在无服务或无凭据时不得标为集成成功。
 
 ## M2：编译与执行
 
@@ -113,6 +117,18 @@ docker compose -f deployments/docker-compose.yml up -d
 
 镜像 pinned 为 `clickhouse/clickhouse-server:26.11.7`，仅监听 `127.0.0.1`。凭据用环境变量注入。本环境的 Compose 本身标为未验证。
 
+## M5：JSON、Excel 与分摊
+
+```bash
+./tmp/etl run examples/sku_json.json --workspace workspace
+./tmp/etl run examples/sku_excel.json --workspace workspace
+./tmp/etl run examples/sku_allocation.json --workspace workspace
+```
+
+`transform.sql` 是高级入口，SQL 中使用 `input` 引用上游，且必须是单条只读查询。业务人员请优先使用过滤、汇总、分摊等表单节点。
+
+MySQL / MongoDB / 飞书请在 `examples/connections.example.json` 中配置连接 ID，凭据只放环境变量，然后使用 `etl connections test`。本仓库不提供真实云凭据。
+
 ## 下一步
 
-M5：Excel、MySQL、Allocation 及扩展节点。不要把未实现节点或 exactly-once 写入标为已完成。
+M6：安全、对象存储、恢复与性能。不要把未验证的 optimized/hybrid、恢复或归档标为已完成。

@@ -46,11 +46,18 @@ func newConnectionsTestCommand(stdout, stderr io.Writer) *cobra.Command {
 			defer cancel()
 			switch cfg.Config.Type {
 			case "clickhouse":
-				if err := nodes.PingClickHouse(ctx, cfg); err != nil {
-					return err
-				}
+				err = nodes.PingClickHouse(ctx, cfg)
+			case "mysql":
+				err = nodes.PingMySQL(ctx, cfg)
+			case "mongodb":
+				err = nodes.PingMongo(ctx, cfg)
+			case "feishu":
+				err = nodes.PingFeishu(ctx, cfg)
 			default:
 				return fmt.Errorf("连接类型 %s 的测试尚未实现", cfg.Config.Type)
+			}
+			if err != nil {
+				return err
 			}
 			fmt.Fprintf(stdout, "连接 %s（%s）测试成功。\n", id, cfg.Redacted())
 			return nil

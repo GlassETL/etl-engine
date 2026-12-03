@@ -11,7 +11,7 @@ import (
 )
 
 // Version is the CLI version string for this milestone.
-const Version = "0.2.0-m4"
+const Version = "0.2.0-m5"
 
 // Options configures CLI IO and the node registry.
 type Options struct {

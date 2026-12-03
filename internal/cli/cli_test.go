@@ -35,7 +35,7 @@ func TestVersionAndNodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, typ := range []string{"source.csv", "transform.join", "sink.parquet"} {
+	for _, typ := range []string{"source.csv", "transform.join", "sink.parquet", "source.mysql", "source.mongodb", "source.feishu_bitable", "transform.allocation"} {
 		if !strings.Contains(out, typ) {
 			t.Fatalf("list missing %s:\n%s", typ, out)
 		}
@@ -50,7 +50,7 @@ func TestVersionAndNodes(t *testing.T) {
 	if !strings.Contains(out, "left") || !strings.Contains(out, "right") || !strings.Contains(out, "join-keys") {
 		t.Fatalf("describe join:\n%s", out)
 	}
-	_, _, err = run(t, "nodes", "describe", "source.mysql")
+	_, _, err = run(t, "nodes", "describe", "source.does_not_exist")
 	if err == nil {
 		t.Fatal("expected unknown type")
 	}

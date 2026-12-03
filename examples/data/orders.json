@@ -1,0 +1,5 @@
+[
+  {"order_id": 1, "sku": "000123", "quantity": 2, "unit_price": "19.9900", "order_date": "2026-01-01"},
+  {"order_id": 2, "sku": "000123", "quantity": 1, "unit_price": "19.9900", "order_date": "2026-01-02"},
+  {"order_id": 3, "sku": "000456", "quantity": 3, "unit_price": "10.0000", "order_date": "2026-01-03"}
+]

@@ -1,0 +1,5 @@
+fee_id,currency,amount
+F100,CNY,100.00
+F101,CNY,0.01
+F200,USD,10.00
+F102,CNY,-30.00

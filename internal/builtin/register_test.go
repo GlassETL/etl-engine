@@ -6,16 +6,19 @@ import (
 	"github.com/GlassETL/etl-engine/internal/builtin"
 )
 
-func TestRegisterAllM3Definitions(t *testing.T) {
+func TestRegisterAllDefinitions(t *testing.T) {
 	reg, err := builtin.NewRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
 	list := reg.List()
 	want := []string{
-		"source.csv", "source.parquet",
+		"source.csv", "source.parquet", "source.json", "source.excel", "source.mysql", "source.mongodb",
+		"source.feishu_bitable", "source.feishu_sheet",
 		"transform.select", "transform.filter", "transform.expression", "transform.join", "transform.aggregate",
-		"sink.clickhouse", "sink.console", "sink.parquet",
+		"transform.rename", "transform.cast", "transform.union", "transform.distinct", "transform.sort", "transform.limit",
+		"transform.sql", "transform.allocation",
+		"sink.clickhouse", "sink.console", "sink.parquet", "sink.csv",
 	}
 	if len(list) != len(want) {
 		t.Fatalf("got %d definitions, want %d", len(list), len(want))

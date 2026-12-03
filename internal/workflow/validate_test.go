@@ -198,7 +198,7 @@ func TestRejectJoinArityAndUnknownType(t *testing.T) {
 		}
 	}), "MISSING_REQUIRED_PORT")
 	mustFail(t, sample(func(m map[string]any) {
-		m["nodes"].([]any)[0].(map[string]any)["type"] = "source.mysql"
+		m["nodes"].([]any)[0].(map[string]any)["type"] = "source.does_not_exist"
 	}), "UNKNOWN_NODE_TYPE")
 }
 

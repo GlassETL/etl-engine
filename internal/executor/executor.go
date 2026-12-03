@@ -276,6 +276,15 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 	}
 	inputs := collectInputs(n.ID, graph, outputs)
 
+	if mat, ok := op.(node.Materializer); ok {
+		setNode(rep, log, layout.RunID, *n, execution.StatusRunning, "running", &start, nil)
+		outs, err := mat.Materialize(ctx, env, inputs)
+		if err != nil {
+			return failNode(ctx, rep, log, layout.RunID, *n, start, "running", err)
+		}
+		return materializeOutputs(ctx, sess, layout, log, rep, n, start, outs, outputs, opts)
+	}
+
 	switch def.Category {
 	case node.CategorySource:
 		src, ok := op.(node.Source)

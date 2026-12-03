@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "workflow_id": "sku_allocation",
+  "name": "费用分摊示例",
+  "execution": { "mode": "debug", "materialization": "auto" },
+  "nodes": [
+    {
+      "id": "fees",
+      "type": "source.csv",
+      "version": 1,
+      "config": {
+        "path": "data/fees.csv",
+        "header": true,
+        "columns": [
+          {"name": "fee_id", "type": "VARCHAR"},
+          {"name": "currency", "type": "VARCHAR"},
+          {"name": "amount", "type": "DECIMAL(18,2)"}
+        ]
+      }
+    },
+    {
+      "id": "weights",
+      "type": "source.csv",
+      "version": 1,
+      "config": {
+        "path": "data/dept_weights.csv",
+        "header": true,
+        "columns": [
+          {"name": "dept", "type": "VARCHAR"},
+          {"name": "currency", "type": "VARCHAR"},
+          {"name": "weight", "type": "DECIMAL(18,4)"}
+        ]
+      }
+    },
+    {
+      "id": "alloc",
+      "type": "transform.allocation",
+      "version": 1,
+      "config": {
+        "source_id_field": "fee_id",
+        "amount_field": "amount",
+        "target_keys": ["dept"],
+        "join_keys": ["currency"],
+        "method": "average",
+        "precision": 2,
+        "remainder_strategy": "largest_remainder",
+        "zero_weight_strategy": "reject",
+        "unmatched_strategy": "reject"
+      }
+    },
+    {
+      "id": "out_csv",
+      "type": "sink.csv",
+      "version": 1,
+      "config": { "path": "output/allocation.csv", "header": true }
+    }
+  ],
+  "edges": [
+    {"source": "fees", "source_port": "out", "target": "alloc", "target_port": "amounts"},
+    {"source": "weights", "source_port": "out", "target": "alloc", "target_port": "weights"},
+    {"source": "alloc", "source_port": "out", "target": "out_csv", "target_port": "in"}
+  ]
+}

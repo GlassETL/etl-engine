@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "workflow_id": "sku_excel",
+  "name": "Excel 读取示例",
+  "execution": { "mode": "debug" },
+  "nodes": [
+    {
+      "id": "orders",
+      "type": "source.excel",
+      "version": 1,
+      "config": {
+        "path": "data/orders.xlsx",
+        "sheet": "orders",
+        "header": true,
+        "columns": [
+          {"name": "order_id", "type": "INTEGER"},
+          {"name": "sku", "type": "VARCHAR"},
+          {"name": "quantity", "type": "INTEGER"},
+          {"name": "unit_price", "type": "DECIMAL(18,4)"},
+          {"name": "order_date", "type": "DATE"}
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

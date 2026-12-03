@@ -1,6 +1,6 @@
 # etl-engine 协作约定
 
-本仓库是 GlassETL 的独立 CLI 执行内核。规格为 v0.2（2026-12-02）。已完成 M0–M4。未获下一阶段指令前，不要提前实现 M5 之后的扩展节点，或 M6 的恢复、优化模式；也不要把未验证的 ClickHouse 自动重试或 exactly-once 标为已完成。
+本仓库是 GlassETL 的独立 CLI 执行内核。规格为 v0.2（2026-12-02）。已完成 M0–M5。未获下一阶段指令前，不要提前实现 M6 的恢复、优化模式或把未验证的对象存储标为已完成；也不要把未验证的 ClickHouse 自动重试或 exactly-once 标为已完成。
 
 ## 范围
 
@@ -36,7 +36,7 @@ go build -o tmp/poc ./cmd/poc
 ./tmp/etl validate examples/sku_sales.json
 ```
 
-M0 集成 PoC 仍通过 `./cmd/poc` 运行。`etl run` / `etl preview` / 产物清理已在 M3 提供。`sink.clickhouse` 与 `etl connections test` 已在 M4 提供。
+M0 集成 PoC 仍通过 `./cmd/poc` 运行。`etl run` / `etl preview` / 产物清理已在 M3 提供。`sink.clickhouse` 已在 M4 提供。M5 提供 Excel/JSON/MySQL/MongoDB/飞书源、分摊与 `sink.csv`。无外部凭据时只落地连接器，集成标未验证。
 
 ## 当前依赖
 
@@ -46,6 +46,9 @@ M0 集成 PoC 仍通过 `./cmd/poc` 运行。`etl run` / `etl preview` / 产物�
 - `github.com/shopspring/decimal v1.6.0`
 - `github.com/santhosh-tekuri/jsonschema/v6 v6.0.2`
 - `github.com/spf13/cobra v1.10.1`
+- `github.com/xuri/excelize/v2 v2.10.0`
+- `github.com/go-sql-driver/mysql v1.9.3`
+- `go.mongodb.org/mongo-driver/v2 v2.10.1`
 
 官方资料：
 
