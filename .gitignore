@@ -1,0 +1,39 @@
+# Binaries
+/poc
+/etl
+/bin/
+*.exe
+*.test
+*.out
+cmd/poc/poc
+
+# Local run data, ClickHouse datadir, generated outputs
+/tmp/
+/.local/
+/.tools/
+/workspace-runs/
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.log
+
+# Credentials and local env
+.env
+.env.*
+*.pem
+*.key
+connections.local.json
+connections*.secret.json
+
+# Local routine progress (not part of the source tree)
+PROGRESS.md
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Coverage
+coverage.out
+coverage.html

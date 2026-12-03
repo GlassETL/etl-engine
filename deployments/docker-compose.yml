@@ -1,0 +1,42 @@
+# Reproducible ClickHouse environment for the M0 PoC and later integration tests.
+# This box did not have a Docker CLI; the same native protocol endpoint
+# (127.0.0.1:9000) was also verified with the official standalone binary.
+#
+# Usage:
+#   export CH_PASSWORD=...          # optional; leave empty only for local PoC
+#   docker compose -f deployments/docker-compose.yml up -d
+#   ETL_CLICKHOUSE_ADDR=127.0.0.1:9000 \
+#   ETL_CLICKHOUSE_USER=default \
+#   ETL_CLICKHOUSE_DATABASE=etl_poc \
+#   CH_PASSWORD="$CH_PASSWORD" \
+#     go test -count=1 -timeout 5m ./cmd/poc
+#
+# Do not commit a real password. The PoC reads CH_PASSWORD or
+# ETL_CLICKHOUSE_PASSWORD from the environment only.
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11.7
+    container_name: glass-etl-clickhouse
+    ports:
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9000:9000"
+    environment:
+      CLICKHOUSE_DB: etl_poc
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CH_PASSWORD:-}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  clickhouse-data:
