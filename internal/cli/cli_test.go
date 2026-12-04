@@ -35,7 +35,7 @@ func TestVersionAndNodes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, typ := range []string{"source.csv", "transform.join", "sink.parquet", "source.mysql", "source.mongodb", "source.feishu_bitable", "transform.allocation"} {
+	for _, typ := range []string{"source.csv", "transform.join", "sink.parquet", "source.mysql", "source.mongodb", "source.feishu_bitable", "transform.allocation", "source.s3", "sink.s3"} {
 		if !strings.Contains(out, typ) {
 			t.Fatalf("list missing %s:\n%s", typ, out)
 		}

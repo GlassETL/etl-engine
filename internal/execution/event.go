@@ -51,6 +51,7 @@ type NodeState struct {
 	FinishedAt  *time.Time        `json:"finished_at,omitempty"`
 	DurationMS  *int64            `json:"duration_ms,omitempty"`
 	RowCount    *int64            `json:"row_count,omitempty"`
+	SegmentID   string            `json:"segment_id,omitempty"`
 	OutputPorts []string          `json:"output_ports,omitempty"`
 	Parquet     map[string]string `json:"parquet,omitempty"`
 	Error       *ExecutionError   `json:"error,omitempty"`

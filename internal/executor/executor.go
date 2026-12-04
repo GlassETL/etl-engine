@@ -58,7 +58,7 @@ func Compile(doc *workflow.Document, opts Options) (*compiler.Plan, *workflow.Re
 	return plan, validated, nil
 }
 
-// Run executes a validated workflow in debug mode, one node at a time.
+// Run executes a validated workflow. debug 逐节点物化；optimized/hybrid 按片段决定哪些端口写入 Parquet。
 func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, error) {
 	if opts.Registry == nil {
 		return nil, fmt.Errorf("未提供节点注册表")
@@ -145,14 +145,6 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 	}
 	_ = execution.WriteReport(layout.ReportPath, *rep)
 
-	if wf.Execution.Mode != "" && wf.Execution.Mode != "debug" {
-		return finish(execution.StatusFailed, &execution.ExecutionError{
-			Code:    "MODE_NOT_IMPLEMENTED",
-			Phase:   "compiling",
-			Message: fmt.Sprintf("当前仅实现 debug 执行模式，%s 模式尚未实现，不会伪装成功", wf.Execution.Mode),
-		})
-	}
-
 	_, _ = log.Append(execution.Event{RunID: runID, Type: execution.EventRunStatus, Status: execution.StatusCompiling})
 	rep.Status = execution.StatusCompiling
 	plan, err := compiler.BuildPlan(wf, graph, opts.Registry)
@@ -236,6 +228,7 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 	for _, n := range wf.Nodes {
 		nodeByID[n.ID] = n
 	}
+	frags := planFragments(wf, graph)
 
 	for _, id := range graph.Order {
 		n := nodeByID[id]
@@ -263,7 +256,7 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 			continue
 		}
 
-		status, execErr := executeNode(runCtx, sess, layout, log, rep, &n, graph, outputs, opts)
+		status, execErr := executeNode(runCtx, sess, layout, log, rep, &n, graph, outputs, opts, frags)
 		switch status {
 		case execution.StatusSucceeded:
 			// keep going
@@ -298,7 +291,7 @@ func Run(ctx context.Context, doc *workflow.Document, opts Options) (*Result, er
 	return finish(execution.StatusSucceeded, nil)
 }
 
-func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout, log *execution.Log, rep *execution.Report, n *workflow.Node, graph *workflow.Graph, outputs map[string]dataset.Outputs, opts Options) (string, *execution.ExecutionError) {
+func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout, log *execution.Log, rep *execution.Report, n *workflow.Node, graph *workflow.Graph, outputs map[string]dataset.Outputs, opts Options, frags fragmentPlan) (string, *execution.ExecutionError) {
 	start := time.Now().UTC()
 	setNode(rep, log, layout.RunID, *n, execution.StatusCompiling, "compiling", &start, nil)
 
@@ -325,7 +318,7 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 		if err != nil {
 			return failNode(ctx, rep, log, layout.RunID, *n, start, "running", err)
 		}
-		return materializeOutputs(ctx, sess, layout, log, rep, n, start, outs, outputs, opts)
+		return materializeOutputs(ctx, sess, layout, log, rep, n, start, outs, outputs, opts, frags)
 	}
 
 	switch def.Category {
@@ -339,7 +332,7 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 		if err != nil {
 			return failNode(ctx, rep, log, layout.RunID, *n, start, "running", err)
 		}
-		return materializeOutputs(ctx, sess, layout, log, rep, n, start, outs, outputs, opts)
+		return materializeOutputs(ctx, sess, layout, log, rep, n, start, outs, outputs, opts, frags)
 
 	case node.CategoryTransform:
 		tr, ok := op.(node.Transform)
@@ -379,7 +372,7 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 				},
 			}
 		}
-		return materializeOutputs(ctx, sess, layout, log, rep, n, start, outs, outputs, opts)
+		return materializeOutputs(ctx, sess, layout, log, rep, n, start, outs, outputs, opts, frags)
 
 	case node.CategorySink:
 		sk, ok := op.(node.Sink)
@@ -403,6 +396,7 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 		}
 		st.Status = execution.StatusSucceeded
 		st.Phase = "succeeded"
+		st.SegmentID = frags.SegmentID[n.ID]
 		end := time.Now().UTC()
 		st.FinishedAt = &end
 		if st.StartedAt != nil {
@@ -414,14 +408,14 @@ func executeNode(ctx context.Context, sess *eng.Session, layout *resource.Layout
 		if st.RowCount != nil {
 			metrics["row_count"] = *st.RowCount
 		}
-		_, _ = log.Append(execution.Event{RunID: layout.RunID, NodeID: n.ID, Type: execution.EventNodeStatus, Status: execution.StatusSucceeded, Metrics: metrics})
+		_, _ = log.Append(execution.Event{RunID: layout.RunID, NodeID: n.ID, Type: execution.EventNodeStatus, Status: execution.StatusSucceeded, SegmentID: st.SegmentID, Metrics: metrics})
 		return execution.StatusSucceeded, nil
 	default:
 		return failNode(ctx, rep, log, layout.RunID, *n, start, "compiling", fmt.Errorf("未知节点分类 %s", def.Category))
 	}
 }
 
-func materializeOutputs(ctx context.Context, sess *eng.Session, layout *resource.Layout, log *execution.Log, rep *execution.Report, n *workflow.Node, start time.Time, outs dataset.Outputs, outputs map[string]dataset.Outputs, opts Options) (string, *execution.ExecutionError) {
+func materializeOutputs(ctx context.Context, sess *eng.Session, layout *resource.Layout, log *execution.Log, rep *execution.Report, n *workflow.Node, start time.Time, outs dataset.Outputs, outputs map[string]dataset.Outputs, opts Options, frags fragmentPlan) (string, *execution.ExecutionError) {
 	setNode(rep, log, layout.RunID, *n, execution.StatusMaterializing, "materializing", &start, nil)
 	st := rep.Nodes[n.ID]
 	st.Parquet = map[string]string{}
@@ -441,7 +435,7 @@ func materializeOutputs(ctx context.Context, sess *eng.Session, layout *resource
 			ds.Reference.Name = official
 			outs[port] = ds
 		}
-		if !opts.SkipParquet {
+		if !opts.SkipParquet && frags.WriteParquet[n.ID] {
 			dest := layout.PortParquet(n.ID, port)
 			if err := sess.CopyToParquet(ctx, n.ID, table, dest, "zstd"); err != nil {
 				return failNode(ctx, rep, log, layout.RunID, *n, start, "materializing", err)
@@ -463,6 +457,7 @@ func materializeOutputs(ctx context.Context, sess *eng.Session, layout *resource
 	}
 	outputs[n.ID] = outs
 	st.RowCount = total
+	st.SegmentID = frags.SegmentID[n.ID]
 	st.Status = execution.StatusSucceeded
 	st.Phase = "succeeded"
 	end := time.Now().UTC()
@@ -476,7 +471,7 @@ func materializeOutputs(ctx context.Context, sess *eng.Session, layout *resource
 	if st.RowCount != nil {
 		metrics["row_count"] = *st.RowCount
 	}
-	_, _ = log.Append(execution.Event{RunID: layout.RunID, NodeID: n.ID, Type: execution.EventNodeStatus, Status: execution.StatusSucceeded, Metrics: metrics})
+	_, _ = log.Append(execution.Event{RunID: layout.RunID, NodeID: n.ID, Type: execution.EventNodeStatus, Status: execution.StatusSucceeded, SegmentID: st.SegmentID, Metrics: metrics})
 	return execution.StatusSucceeded, nil
 }
 

@@ -22,6 +22,7 @@
       }
     },
     "include_run_id_column": { "type": "string" },
+    "write_mode": { "type": "string", "enum": ["append", "idempotent"] },
     "batch_rows": { "type": "integer", "minimum": 1, "default": 10000 },
     "batch_bytes": { "type": "integer", "minimum": 1, "default": 16777216 }
   }

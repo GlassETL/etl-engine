@@ -45,8 +45,9 @@ type Resources struct {
 
 // Execution selects run mode and materialization strategy.
 type Execution struct {
-	Mode            string `json:"mode,omitempty"`
-	Materialization string `json:"materialization,omitempty"`
+	Mode             string   `json:"mode,omitempty"`
+	Materialization  string   `json:"materialization,omitempty"`
+	MaterializeNodes []string `json:"materialize_nodes,omitempty"`
 }
 
 // Retention is the N/M/K keep policy for a stable workflow_id.

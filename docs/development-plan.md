@@ -27,7 +27,7 @@
 | M3 | **已完成真实验收** | 基础节点、预览、产物及次数保留 | 单/双源运行，历史预览，N/M/K 清理。报告见 [reports/m3.md](reports/m3.md) |
 | M4 | **已完成真实验收** | ClickHouse Sink、映射及写入报告 | 精度、行数、部分失败与禁止盲目重试。报告见 [reports/m4.md](reports/m4.md) |
 | M5 | **已完成真实验收** | Excel、MySQL、分摊及扩展节点；并提前落地 MongoDB/飞书连接器 | 多输入多输出，金额守恒及异常输出。报告见 [reports/m5.md](reports/m5.md) |
-| M6 | **已完成真实验收（S3/优化模式未实施）** | 安全、恢复、引用保护、实测性能 | 恢复与清理保护测试，真实性能报告。S3 与 optimized/hybrid 明确未交付。报告见 [reports/m6.md](reports/m6.md) |
+| M6 | **已完成真实验收（2026-12-04 已补齐 S3 与 optimized/hybrid）** | 安全、恢复、引用保护、实测性能 | 恢复与清理保护测试，真实性能报告。对象存储与执行模式的后续补齐见 [persistence-and-modes.md](persistence-and-modes.md)。报告见 [reports/m6.md](reports/m6.md) |
 
 ## M0 完成后的建议（待批准）
 
@@ -66,7 +66,7 @@
 
 - 官方扩展节点与用户要求的默认数据源目录已注册。`etl run examples/sku_json.json`、`examples/sku_excel.json`、`examples/sku_allocation.json` 已真实验收。
 - 分摊使用整数最小货币单位与最大余数补偿，守恒与 rejected 端口已测试。
-- MySQL、MongoDB、真实飞书云无本机服务/凭据，连接器已落地，集成未验证。
+- MySQL、MongoDB 已在本机服务上真实验证。真实飞书云仍无凭据，仅本地 httptest 验证，云端集成不得标为已验证。
 - 下一阶段是 M6：安全、对象存储、恢复与性能。
 
 ## M6 完成后的说明
@@ -75,6 +75,14 @@
 - 自定义 SQL 默认关闭。debug 模式 1 万 / 10 万 / 100 万行性能见 reports/m6-perf.json（真实计时）。
 - 下一阶段在独立的 Studio 仓库，不再向本引擎仓库提前铺 Web 空壳。
 
-## 明确未实施
+## 明确未实施或未承诺
 
-优化模式（optimized / hybrid）的执行、RustFS / S3 对象存储、崩溃自动协调均未实施，不得视为已交付。exactly-once 与自动建表仍未实施。MySQL/MongoDB/飞书云集成在取得服务与凭据前不得标为已验证。10,000,000 行及以上性能未测。
+已于 2026-12-04 补齐并验收：optimized / hybrid 执行（会话内片段物化，不伪造节点指标）、S3 兼容对象存储（含本机 RustFS 往返）。
+
+仍未实施或不得夸大：
+
+- 跨 Sink 的全局事务 / 全局 exactly-once（规格禁止这样声称）
+- 崩溃后的自动协调与自动恢复尚未提交节点产物
+- ClickHouse 自动建表、自动重试
+- 飞书云端集成（无云凭据；仅有本地 httptest）
+- 10,000,000 行及以上性能未测

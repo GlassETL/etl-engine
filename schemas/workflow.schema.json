@@ -51,6 +51,11 @@
         "materialization": {
           "type": "string",
           "enum": ["auto", "lazy", "temporary", "checkpoint"]
+        },
+        "materialize_nodes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "hybrid/optimized 时强制物化的节点 ID。新增可选字段，旧工作流可省略。"
         }
       }
     },

@@ -29,6 +29,16 @@
       "host": "open.feishu.cn",
       "app_id": "cli_your_app_id",
       "app_secret_env": "FEISHU_APP_SECRET"
+    },
+    "object_store": {
+      "type": "s3",
+      "endpoint": "http://127.0.0.1:19000",
+      "bucket": "etl",
+      "region": "us-east-1",
+      "access_key_env": "S3_ACCESS_KEY",
+      "secret_key_env": "S3_SECRET_KEY",
+      "path_style": true,
+      "use_tls": false
     }
   }
 }

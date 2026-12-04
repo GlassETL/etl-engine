@@ -14,11 +14,11 @@ func TestRegisterAllDefinitions(t *testing.T) {
 	list := reg.List()
 	want := []string{
 		"source.csv", "source.parquet", "source.json", "source.excel", "source.mysql", "source.mongodb",
-		"source.feishu_bitable", "source.feishu_sheet",
+		"source.feishu_bitable", "source.feishu_sheet", "source.s3",
 		"transform.select", "transform.filter", "transform.expression", "transform.join", "transform.aggregate",
 		"transform.rename", "transform.cast", "transform.union", "transform.distinct", "transform.sort", "transform.limit",
 		"transform.sql", "transform.allocation",
-		"sink.clickhouse", "sink.console", "sink.parquet", "sink.csv",
+		"sink.clickhouse", "sink.console", "sink.parquet", "sink.csv", "sink.s3",
 	}
 	if len(list) != len(want) {
 		t.Fatalf("got %d definitions, want %d", len(list), len(want))

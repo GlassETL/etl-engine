@@ -1,6 +1,6 @@
 # etl-engine 协作约定
 
-本仓库是 GlassETL 的独立 CLI 执行内核。规格为 v0.2（2026-12-02）。已完成 M0–M6。不要把未实施的 RustFS/S3、optimized/hybrid 或崩溃自动协调标为已完成；也不要把未验证的 ClickHouse 自动重试或 exactly-once 标为已完成。
+本仓库是 GlassETL 的独立 CLI 执行内核。规格为 v0.2（2026-12-02）。已完成 M0–M6。RustFS/S3 兼容对象存储与 optimized/hybrid 已实施。不要把跨 Sink 的全局 exactly-once、崩溃自动协调或 ClickHouse 自动重试标为已完成。ClickHouse 只是一种可选持久化路径。
 
 ## 范围
 

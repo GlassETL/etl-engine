@@ -51,6 +51,17 @@ func ValidateDocument(doc *Document, opts Options) (*Result, error) {
 	}
 
 	errs = append(errs, validateExecution(wf.Execution)...)
+	if ids := wf.Execution.MaterializeNodes; len(ids) > 0 {
+		have := map[string]bool{}
+		for _, n := range wf.Nodes {
+			have[n.ID] = true
+		}
+		for i, id := range ids {
+			if !have[id] {
+				errs = append(errs, Error{Code: "UNKNOWN_MATERIALIZE_NODE", Message: "execution.materialize_nodes 引用了不存在的节点 " + id, Path: "/execution/materialize_nodes/" + itoaIndex(i)})
+			}
+		}
+	}
 	errs = append(errs, validateRetention(wf.Retention)...)
 	errs = append(errs, validateParameters(wf.Parameters)...)
 	errs = append(errs, validateDAG(wf, opts.Registry)...)
@@ -210,4 +221,18 @@ func dedupeErrors(errs ErrorList) ErrorList {
 		out = append(out, e)
 	}
 	return out
+}
+
+func itoaIndex(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [16]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
 }

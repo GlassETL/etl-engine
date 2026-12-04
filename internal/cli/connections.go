@@ -53,6 +53,8 @@ func newConnectionsTestCommand(stdout, stderr io.Writer) *cobra.Command {
 				err = nodes.PingMongo(ctx, cfg)
 			case "feishu":
 				err = nodes.PingFeishu(ctx, cfg)
+			case "s3", "rustfs":
+				err = nodes.PingS3(ctx, cfg)
 			default:
 				return fmt.Errorf("连接类型 %s 的测试尚未实现", cfg.Config.Type)
 			}

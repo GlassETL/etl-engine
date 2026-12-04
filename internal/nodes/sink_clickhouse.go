@@ -40,6 +40,7 @@ type chSinkConfig struct {
 		Target string `json:"target"`
 	} `json:"columns"`
 	IncludeRunIDColumn string `json:"include_run_id_column"`
+	WriteMode          string `json:"write_mode"`
 	BatchRows          int    `json:"batch_rows"`
 	BatchBytes         int    `json:"batch_bytes"`
 }
@@ -133,7 +134,42 @@ func (o *chSink) Write(ctx context.Context, env *node.Env, inputs dataset.Inputs
 		targets = append(targets, runCol)
 	}
 
+	writeMode := strings.ToLower(strings.TrimSpace(cfg.WriteMode))
+	if writeMode == "" {
+		writeMode = "append"
+	}
+	if writeMode != "append" && writeMode != "idempotent" {
+		return nil, fmt.Errorf("write_mode 仅支持 append 或 idempotent")
+	}
+	if writeMode == "idempotent" {
+		if runCol == "" {
+			return nil, fmt.Errorf("ClickHouse 幂等写入需要配置 include_run_id_column。只保证本表本运行不重复写入，不是跨 Sink 的全局事务")
+		}
+		escaped := strings.ReplaceAll(env.RunID, "'", "\\'")
+		q := "SELECT count() FROM " + fqn + " WHERE " + quoteCHIdents([]string{runCol}) + " = '" + escaped + "'"
+		row := ch.QueryRow(ctx, q)
+		var existing uint64
+		if err := row.Scan(&existing); err != nil {
+			return nil, fmt.Errorf("检查本运行是否已写入失败：%w", err)
+		}
+		want, err := env.Session.Count(ctx, o.spec.ID, in.Reference.Name)
+		if err != nil {
+			return nil, err
+		}
+		if existing > 0 {
+			if want != nil && int64(existing) == *want {
+				n := int64(existing)
+				repSkip := &ClickHouseWriteReport{RunID: env.RunID, SinkID: o.spec.ID, Connection: cfg.Connection, Table: fqn, ConfirmedRows: int(existing)}
+				metrics := reportMetrics(repSkip)
+				metrics["idempotent"] = "skipped_already_committed"
+				return &node.WriteResult{RowCount: &n, URI: "clickhouse://" + connCfg.Redacted() + "/" + fqn, Metrics: metrics}, nil
+			}
+			return nil, fmt.Errorf("目标表已有本运行的 %d 行，与本次输入不一致，拒绝自动清理或重写。这不是 exactly-once 跨系统事务，请人工确认后再运行", existing)
+		}
+	}
+
 	selectSQL, err := buildSelect(in.Reference.Name, sources)
+
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glassetl.dev/schemas/nodes/sink.s3.v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["connection", "key"],
+  "properties": {
+    "connection": { "type": "string", "minLength": 1 },
+    "bucket": { "type": "string", "minLength": 1 },
+    "key": { "type": "string", "minLength": 1 },
+    "format": { "type": "string", "enum": ["parquet", "csv"] },
+    "compression": { "type": "string", "enum": ["zstd", "snappy", "gzip", "uncompressed"] }
+  }
+}

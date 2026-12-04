@@ -17,6 +17,7 @@ func m5Definitions() ([]node.Definition, error) {
 		"transform.rename.v1.json", "transform.cast.v1.json", "transform.union.v1.json",
 		"transform.distinct.v1.json", "transform.sort.v1.json", "transform.limit.v1.json",
 		"transform.sql.v1.json", "transform.allocation.v1.json", "sink.csv.v1.json",
+		"source.s3.v1.json", "sink.s3.v1.json",
 	} {
 		b, err := load(n)
 		if err != nil {
@@ -219,6 +220,33 @@ func m5Definitions() ([]node.Definition, error) {
 				"path":      {Widget: "file-path", LabelZH: "输出路径", Example: "output/sales.csv"},
 				"header":    {Widget: "boolean", LabelZH: "写入列名", Example: "true"},
 				"delimiter": {Widget: "text", LabelZH: "分隔符", Example: ",", Advanced: true},
+			}},
+		},
+		{
+			Type: "source.s3", Version: 1, Category: node.CategorySource,
+			Title: "Object Storage", TitleZH: "对象存储输入",
+			Description:   "Read a Parquet, CSV or JSON object from an S3-compatible store such as RustFS.",
+			DescriptionZH: "从 S3 兼容对象存储（如 RustFS）读取 Parquet、CSV 或 JSON。对象键可使用 {run_id}。",
+			Outputs:       []node.Port{out("out", "输出")}, ConfigSchema: must["source.s3.v1.json"],
+			UIHints: node.UIHints{PaletteGroup: "input", PaletteGroupZH: "输入", Controls: map[string]node.ControlHint{
+				"connection": {Widget: "connection-select", LabelZH: "对象存储连接", HelpZH: "选择 S3 或 RustFS 连接，工作流只引用连接 ID"},
+				"bucket":     {Widget: "text", LabelZH: "桶名称", HelpZH: "可留空以使用连接中的默认桶"},
+				"key":        {Widget: "text", LabelZH: "对象键", Example: "runs/2026/sales.parquet"},
+				"format":     {Widget: "enum", LabelZH: "格式", Example: "parquet", HelpZH: "可按对象键后缀推断"},
+			}},
+		},
+		{
+			Type: "sink.s3", Version: 1, Category: node.CategorySink,
+			Title: "Object Storage", TitleZH: "对象存储输出",
+			Description:   "Write Parquet or CSV to an S3-compatible store using a staging object then publish.",
+			DescriptionZH: "将结果以 Parquet 或 CSV 写入 S3 兼容对象存储。先上传暂存对象，成功后再发布到目标键。这是与本地文件、数据集发布、ClickHouse 并列的持久化路径。",
+			Inputs:        []node.Port{in("in", "输入", true, false)}, ConfigSchema: must["sink.s3.v1.json"],
+			UIHints: node.UIHints{PaletteGroup: "output", PaletteGroupZH: "输出", Controls: map[string]node.ControlHint{
+				"connection":  {Widget: "connection-select", LabelZH: "对象存储连接"},
+				"bucket":      {Widget: "text", LabelZH: "桶名称"},
+				"key":         {Widget: "text", LabelZH: "对象键", Example: "runs/{run_id}/sales.parquet", HelpZH: "可用 {run_id}、{node_id} 生成不可变路径"},
+				"format":      {Widget: "enum", LabelZH: "格式", Example: "parquet"},
+				"compression": {Widget: "enum", LabelZH: "Parquet 压缩", Example: "zstd", Advanced: true},
 			}},
 		},
 	}, nil

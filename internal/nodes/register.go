@@ -36,6 +36,8 @@ func RegisterFactories(reg *node.Registry) error {
 		{"transform.sql", 1, newSQL},
 		{"transform.allocation", 1, newAllocation},
 		{"sink.csv", 1, newCSVSink},
+		{"source.s3", 1, newS3Source},
+		{"sink.s3", 1, newS3Sink},
 	} {
 		if err := reg.RegisterFactory(it.typ, it.ver, it.fn); err != nil {
 			return err

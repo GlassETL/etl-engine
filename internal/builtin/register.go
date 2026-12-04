@@ -285,7 +285,7 @@ func Definitions() ([]node.Definition, error) {
 			Title:         "ClickHouse",
 			TitleZH:       "ClickHouse 输出",
 			Description:   "Append rows to a pre-created ClickHouse table using bounded official batches.",
-			DescriptionZH: "将结果以有界批次写入预先创建的 ClickHouse 表。写入失败或确认不确定时不会自动重试。",
+			DescriptionZH: "可选的分析库输出路径之一。将结果以有界批次写入预先创建的 ClickHouse 表。默认追加；可选按运行编号幂等重写。写入失败或确认不确定时不会自动重试。ClickHouse 不是默认或唯一落库方式。",
 			Inputs:        []node.Port{in("in", "输入", true, false)},
 			ConfigSchema:  chSink,
 			UIHints: node.UIHints{
@@ -298,6 +298,7 @@ func Definitions() ([]node.Definition, error) {
 					"table":                 {Widget: "text", LabelZH: "目标表", HelpZH: "目标表需预先创建，当前仅支持追加写入", Example: "sku_sales"},
 					"columns":               {Widget: "column-mapping", LabelZH: "字段映射", FieldSource: "input", HelpZH: "将输入字段映射到目标列。金额请使用 DECIMAL，禁止用浮点计算"},
 					"include_run_id_column": {Widget: "text", LabelZH: "写入运行编号的列", Example: "run_id", Advanced: true},
+					"write_mode":            {Widget: "enum", LabelZH: "写入方式", Example: "append", HelpZH: "append 为追加。idempotent 按运行编号先删后写，只保证本表本运行幂等，不是跨输出的 exactly-once。", Advanced: true},
 					"batch_rows":            {Widget: "number", LabelZH: "每批最大行数", Example: "10000", Advanced: true},
 					"batch_bytes":           {Widget: "number", LabelZH: "每批估算字节上限", Example: "16777216", Advanced: true},
 				},

@@ -1,8 +1,8 @@
 # etl-engine
 
-GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连接器，DuckDB 负责计算，ClickHouse 负责最终分析存储，Parquet 负责可持久化交换。
+GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连接器，DuckDB 负责计算。持久化是多路径并列的一等能力：本地 Parquet / CSV、S3 兼容对象存储（如 RustFS）、以及可选的 ClickHouse。ClickHouse 只是其中一种落库路径，不是默认、必选或唯一目的地。
 
-**当前状态：M0–M6 已通过。可用分摊、JSON/Excel 示例，以及 `etl resume` 从检查点恢复。自定义 SQL 默认关闭（`--allow-sql`）。RustFS/S3 与 optimized/hybrid 尚未实施。**
+**当前状态：M0–M6 已通过，并补齐对象存储与 optimized/hybrid。可用分摊、JSON/Excel/MySQL/MongoDB 示例，以及 `etl resume` 从检查点恢复。自定义 SQL 默认关闭（`--allow-sql`）。exactly-once 不承诺跨 Sink 全局事务；文件与对象存储使用暂存后发布，ClickHouse 可按运行编号做本表幂等跳过。**
 
 ## 已完成的里程碑
 
@@ -20,7 +20,7 @@ GlassETL 的独立 CLI 执行内核（规格 v0.2）。Go 负责工作流与连�
 
 - Go 1.27+，`CGO_ENABLED=1`
 - `gcc` 与 `g++`（链接 DuckDB 需要 `libstdc++`）
-- 可选：本机 ClickHouse（官方单二进制）或 Docker Compose（仅 M0 PoC / 后续 Sink 集成需要）
+- 可选：本机或 Compose 的 ClickHouse（仅在选择该输出路径时需要）；可选：S3 兼容对象存储（如 RustFS）
 
 锁定版本：
 
@@ -118,6 +118,26 @@ docker compose -f deployments/docker-compose.yml up -d
 
 镜像 pinned 为 `clickhouse/clickhouse-server:26.11.7`，仅监听 `127.0.0.1`。凭据用环境变量注入。本环境的 Compose 本身标为未验证。
 
+## 持久化路径
+
+主路径不依赖 ClickHouse。下面几条都可以独立作为输出，彼此平等：
+
+- 本地 `sink.parquet` / `sink.csv`（先写临时文件再原子重命名）
+- 数据集发布（Studio 将成功运行的产物做成版本化数据集）
+- `sink.s3`：写入 S3 兼容对象存储（RustFS / 其他 path-style 端点），先上传 `.part` 再发布到目标键
+- `sink.clickhouse`：可选分析库，目标表须预先创建；默认追加，`write_mode=idempotent` 时按 `include_run_id_column` 跳过已完整写入的同一运行
+
+跨这些路径不存在全局事务，也不把 ReplacingMergeTree 或对象覆盖当成跨系统 exactly-once。
+
+```bash
+./tmp/etl run examples/sku_sales.json --workspace workspace
+./tmp/etl run examples/sku_allocation.json --workspace workspace
+# 可选：ClickHouse
+./tmp/etl run examples/sku_sales_ch.json --workspace workspace --connections examples/connections.example.json
+# 可选：对象存储（需本地 RustFS 或兼容端点，凭据用环境变量）
+# ./tmp/etl run a-workflow-with-sink-s3.json --workspace workspace --connections examples/connections.example.json
+```
+
 ## M5：JSON、Excel 与分摊
 
 ```bash
@@ -140,6 +160,8 @@ MySQL / MongoDB / 飞书请在 `examples/connections.example.json` 中配置连�
 
 自定义 SQL 默认关闭：`./tmp/etl run workflow.json --allow-sql`。恢复范围包含 ClickHouse 时默认拒绝自动重放。
 
+`execution.mode` 支持 `debug`（默认，逐节点物化）、`optimized` 与 `hybrid`。后两种在会话内执行，只在外部 I/O、多输出、Sink 输入或 `execution.materialize_nodes` 指定的节点保留 Parquet；不会伪造未独立执行的节点指标。节点会标记 `segment_id`。
+
 ## 下一步
 
-Studio 可视化产品（独立仓库）。引擎侧不要把未实施的 RustFS/S3 或 optimized/hybrid 标为已完成。
+Studio 可视化产品（独立仓库）。不要把跨 Sink 的全局 exactly-once 标为已完成。

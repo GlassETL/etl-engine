@@ -25,6 +25,13 @@ type Config struct {
 	AppID        string `json:"app_id,omitempty"`
 	AppSecretEnv string `json:"app_secret_env,omitempty"`
 	BaseURL      string `json:"base_url,omitempty"`
+	Endpoint     string `json:"endpoint,omitempty"`
+	Region       string `json:"region,omitempty"`
+	Bucket       string `json:"bucket,omitempty"`
+	AccessKeyEnv string `json:"access_key_env,omitempty"`
+	SecretKeyEnv string `json:"secret_key_env,omitempty"`
+	PathStyle    *bool  `json:"path_style,omitempty"`
+	UseTLS       *bool  `json:"use_tls,omitempty"`
 }
 
 // Resolved is a connection with secrets read from the environment.
@@ -35,6 +42,8 @@ type Resolved struct {
 	Password  string
 	URI       string
 	AppSecret string
+	AccessKey string
+	SecretKey string
 }
 
 // LoadFile reads a connections JSON file.
@@ -62,6 +71,12 @@ func LoadFile(path string) (*File, error) {
 	if strings.Contains(lower, "\"app_secret\"") && !strings.Contains(lower, "\"app_secret_env\"") {
 		return nil, fmt.Errorf("连接配置不能写入明文 app_secret，请使用 app_secret_env")
 	}
+	if hasBareKey(lower, "access_key") {
+		return nil, fmt.Errorf("连接配置不能写入明文 access_key，请使用 access_key_env")
+	}
+	if hasBareKey(lower, "secret_key") {
+		return nil, fmt.Errorf("连接配置不能写入明文 secret_key，请使用 secret_key_env")
+	}
 	for id, cfg := range doc.Connections {
 		if err := validateConfig(id, cfg); err != nil {
 			return nil, err
@@ -71,9 +86,12 @@ func LoadFile(path string) (*File, error) {
 }
 
 func hasBarePasswordKey(lower string) bool {
-	// true if a JSON key exactly named password exists
-	for _, key := range []string{"\"password\":", "\"password\" :"} {
-		if strings.Contains(lower, key) {
+	return hasBareKey(lower, "password")
+}
+
+func hasBareKey(lower, key string) bool {
+	for _, pat := range []string{"\"" + key + "\":", "\"" + key + "\" :"} {
+		if strings.Contains(lower, pat) {
 			return true
 		}
 	}
@@ -97,6 +115,13 @@ func validateConfig(id string, cfg Config) error {
 		if cfg.AppID == "" || cfg.AppSecretEnv == "" {
 			return fmt.Errorf("连接 %s 需要 app_id 和 app_secret_env", id)
 		}
+	case "s3", "rustfs":
+		if cfg.Endpoint == "" && cfg.Host == "" && cfg.URIEnv == "" {
+			return fmt.Errorf("连接 %s 需要 endpoint 或 host", id)
+		}
+		if cfg.AccessKeyEnv == "" || cfg.SecretKeyEnv == "" {
+			return fmt.Errorf("连接 %s 需要 access_key_env 与 secret_key_env", id)
+		}
 	default:
 		if cfg.Host == "" && cfg.URIEnv == "" {
 			return fmt.Errorf("连接 %s 缺少 host", id)
@@ -119,6 +144,12 @@ func (f *File) Resolve() (map[string]Resolved, error) {
 		if cfg.AppSecretEnv != "" {
 			r.AppSecret = os.Getenv(cfg.AppSecretEnv)
 		}
+		if cfg.AccessKeyEnv != "" {
+			r.AccessKey = os.Getenv(cfg.AccessKeyEnv)
+		}
+		if cfg.SecretKeyEnv != "" {
+			r.SecretKey = os.Getenv(cfg.SecretKeyEnv)
+		}
 		out[id] = r
 	}
 	return out, nil
@@ -131,7 +162,9 @@ func Lookup(all map[string]Resolved, id, typ string) (Resolved, error) {
 		return Resolved{}, fmt.Errorf("未找到连接 %s。请通过 --connections 提供连接配置", id)
 	}
 	if typ != "" && !strings.EqualFold(c.Config.Type, typ) {
-		return Resolved{}, fmt.Errorf("连接 %s 的类型是 %s，不是 %s", id, c.Config.Type, typ)
+		if !s3CompatibleType(typ) || !s3CompatibleType(c.Config.Type) {
+			return Resolved{}, fmt.Errorf("连接 %s 的类型是 %s，不是 %s", id, c.Config.Type, typ)
+		}
 	}
 	return c, nil
 }
@@ -147,9 +180,16 @@ func DefaultPort(typ string) int {
 		return 27017
 	case "feishu":
 		return 443
+	case "s3", "rustfs":
+		return 9000
 	default:
 		return 0
 	}
+}
+
+func s3CompatibleType(typ string) bool {
+	t := strings.ToLower(strings.TrimSpace(typ))
+	return t == "s3" || t == "rustfs"
 }
 
 // Addr returns host:port, applying the type default when port is omitted.
@@ -172,6 +212,12 @@ func (c Resolved) Redacted() string {
 	case "feishu":
 		base := c.BaseURL()
 		return fmt.Sprintf("feishu app_id=%s base=%s", c.Config.AppID, base)
+	case "s3", "rustfs":
+		ep := c.Config.Endpoint
+		if ep == "" {
+			ep = c.Addr()
+		}
+		return fmt.Sprintf("%s endpoint=%s bucket=%s", c.Config.Type, ep, c.Config.Bucket)
 	default:
 		return fmt.Sprintf("%s@%s/%s", c.Config.Username, c.Addr(), c.Config.Database)
 	}

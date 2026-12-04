@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/xuri/excelize/v2"
@@ -242,19 +243,73 @@ func TestFeishuBitableAgainstTestServer(t *testing.T) {
 	_ = decimal.Zero
 }
 
-func TestMySQLAndMongoSkippedWithoutService(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2e9) // 2s
+func TestMySQLAndMongoLiveWhenAvailable(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	err := nodes.PingMySQL(ctx, connection.Resolved{ID: "x", Config: connection.Config{Type: "mysql", Host: "127.0.0.1", Port: 3306, Username: "etl"}, Password: "no"})
-	if err == nil {
-		t.Log("local MySQL is available; integration would run if a workflow were pointed at it")
+	reg, err := builtin.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mysqlPass := os.Getenv("MYSQL_PASSWORD")
+	if mysqlPass == "" {
+		mysqlPass = "studio-dev-only"
+	}
+	mysql := connection.Resolved{ID: "mysql_main", Config: connection.Config{Type: "mysql", Host: "127.0.0.1", Port: 13306, Database: "etl_studio_test", Username: "studio"}, Password: mysqlPass}
+	if err := nodes.PingMySQL(ctx, mysql); err != nil {
+		t.Logf("MySQL 13306 不可用，跳过真实读取：%v", err)
+	} else {
+		dir := t.TempDir()
+		wf := `{
+		  "version":1,"workflow_id":"mysql_live","execution":{"mode":"debug"},
+		  "nodes":[
+		    {"id":"orders","type":"source.mysql","version":1,"config":{"connection":"mysql_main","table":"selftest_orders"}},
+		    {"id":"out","type":"sink.csv","version":1,"config":{"path":"output/mysql.csv","header":true}}
+		  ],
+		  "edges":[{"source":"orders","source_port":"out","target":"out","target_port":"in"}]
+		}`
+		if err := os.WriteFile(filepath.Join(dir, "wf.json"), []byte(wf), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		doc, err := workflow.LoadFile(filepath.Join(dir, "wf.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := executor.Run(ctx, doc, executor.Options{Registry: reg, Workspace: t.TempDir(), Connections: map[string]connection.Resolved{"mysql_main": mysql}})
+		if err != nil {
+			t.Fatalf("mysql live: %v", err)
+		}
+		if res.Report.Nodes["orders"].RowCount == nil || *res.Report.Nodes["orders"].RowCount == 0 {
+			t.Fatalf("mysql live returned no rows: %+v", res.Report.Nodes)
+		}
+	}
+
+	mongo := connection.Resolved{ID: "mongo_main", Config: connection.Config{Type: "mongodb", Host: "127.0.0.1", Port: 27017, Database: "etl"}}
+	if err := nodes.PingMongo(ctx, mongo); err != nil {
+		t.Logf("MongoDB 27017 不可用，跳过真实读取：%v", err)
 		return
 	}
-	t.Logf("MySQL 集成未验证（无可用服务）：%v", err)
-	err = nodes.PingMongo(ctx, connection.Resolved{ID: "x", Config: connection.Config{Type: "mongodb", Host: "127.0.0.1", Port: 27017, Database: "etl"}})
-	if err == nil {
-		t.Log("local MongoDB is available")
-		return
+	dir := t.TempDir()
+	wf := `{
+	  "version":1,"workflow_id":"mongo_live","execution":{"mode":"debug"},
+	  "nodes":[
+	    {"id":"orders","type":"source.mongodb","version":1,"config":{"connection":"mongo_main","collection":"orders"}},
+	    {"id":"out","type":"sink.csv","version":1,"config":{"path":"output/mongo.csv","header":true}}
+	  ],
+	  "edges":[{"source":"orders","source_port":"out","target":"out","target_port":"in"}]
+	}`
+	if err := os.WriteFile(filepath.Join(dir, "wf.json"), []byte(wf), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("MongoDB 集成未验证（无可用服务）：%v", err)
+	doc, err := workflow.LoadFile(filepath.Join(dir, "wf.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := executor.Run(ctx, doc, executor.Options{Registry: reg, Workspace: t.TempDir(), Connections: map[string]connection.Resolved{"mongo_main": mongo}})
+	if err != nil {
+		t.Fatalf("mongo live: %v", err)
+	}
+	if res.Report.Nodes["orders"].RowCount == nil || *res.Report.Nodes["orders"].RowCount == 0 {
+		t.Fatalf("mongo live returned no rows: %+v", res.Report.Nodes)
+	}
 }
